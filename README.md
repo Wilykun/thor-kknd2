@@ -1,4 +1,35 @@
-# KKND2 Thor
+<p align="center">
+  <img src="thor/icon-512.png" alt="Ikon KKND2 Thor" width="128" height="128">
+</p>
+
+<h1 align="center">⚔️ KKND2 Thor ⚔️</h1>
+
+<p align="center">
+  <b><i>Krush Kill 'N Destroy 2: Krossfire</i> di Android — port asli, bukan emulasi.</b><br>
+  Mode <b>AI vs AI</b>: kamu menonton, bot bertarung sendiri. 🤖🔥
+</p>
+
+<p align="center">
+  <a href="https://github.com/Wilykun/thor-kknd2/releases/latest"><img alt="Release terbaru" src="https://img.shields.io/github/v/release/Wilykun/thor-kknd2?style=for-the-badge&color=ff6b35"></a>
+  <a href="https://github.com/Wilykun/thor-kknd2/releases/latest/download/ThorKKND2.apk"><img alt="Ukuran APK (realtime)" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.github.com%2Frepos%2FWilykun%2Fthor-kknd2%2Freleases%2Flatest&query=%24.assets%5B0%5D.size&label=Ukuran%20APK&suffix=%20byte&style=for-the-badge&color=007ec6"></a>
+  <a href="https://github.com/Wilykun/thor-kknd2/releases"><img alt="Jumlah download" src="https://img.shields.io/github/downloads/Wilykun/thor-kknd2/total?style=for-the-badge&color=2ea44f"></a>
+  <img alt="Android arm64" src="https://img.shields.io/badge/Android-arm64-3DDC84?style=for-the-badge&logo=android&logoColor=white">
+  <img alt="Mode AI vs AI" src="https://img.shields.io/badge/Mode-AI_vs_AI-ff6b35?style=for-the-badge">
+</p>
+
+<p align="center">
+  <a href="https://github.com/Wilykun/thor-kknd2/releases/latest/download/ThorKKND2.apk">
+    <img alt="⬇️ Download APK" src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20DOWNLOAD%20APK-ThorKKND2.apk-2ea44f?style=for-the-badge">
+  </a>
+</p>
+
+<p align="center">
+  <sub>Badge <b>Ukuran APK</b> di atas realtime — angkanya diambil langsung dari file
+  <code>ThorKKND2.apk</code> di release terbaru, jadi otomatis berubah kalau ada release baru.
+  Cara install lengkap: <a href="#cara-install">di bawah</a>.</sub>
+</p>
+
+---
 
 Port **tidak resmi** *Krush Kill 'N Destroy 2: Krossfire* untuk handheld AYN Thor (dua layar), dibuat dengan
 [OpenRA](https://github.com/OpenRA/OpenRA) dan [OpenKrush](https://github.com/IceReaper/OpenKrush).
