@@ -100,16 +100,23 @@ Container@MAINMENU:
 							Height: 30
 							Text: Skirmish
 							Font: Bold
-						Button@MISSIONS_BUTTON:
+						Button@AI_VS_AI_BUTTON:
 							X: PARENT_RIGHT / 2 - WIDTH / 2
 							Y: 100
+							Width: 140
+							Height: 30
+							Text: AI vs AI
+							Font: Bold
+						Button@MISSIONS_BUTTON:
+							X: PARENT_RIGHT / 2 - WIDTH / 2
+							Y: 140
 							Width: 140
 							Height: 30
 							Text: Missions
 							Font: Bold
 						Button@LOAD_BUTTON:
 							X: PARENT_RIGHT / 2 - WIDTH / 2
-							Y: 140
+							Y: 180
 							Width: 140
 							Height: 30
 							Text: Load

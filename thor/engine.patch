@@ -105,3 +105,144 @@ index 33bcfb5..85b6906 100644
  #endif
  
  uniform sampler2D Palette, DiffuseTexture;
+--- a/OpenRA.Mods.Common/Widgets/Logic/MainMenuLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/MainMenuLogic.cs
+@@ -114,9 +114,17 @@
+ 
+ 			var hasMaps = modData.MapCache.Any(p => p.Visibility.HasFlag(MapVisibility.Lobby));
+ 			var skirmishButton = singleplayerMenu.Get<ButtonWidget>("SKIRMISH_BUTTON");
+-			skirmishButton.OnClick = StartSkirmishGame;
++			skirmishButton.OnClick = () => StartSkirmishGame();
+ 			skirmishButton.Disabled = !hasMaps;
+ 
++			// Thor: optional "AI vs AI" entry (spectate a skirmish filled with bots)
++			var aiVsAiButton = singleplayerMenu.GetOrNull<ButtonWidget>("AI_VS_AI_BUTTON");
++			if (aiVsAiButton != null)
++			{
++				aiVsAiButton.OnClick = () => StartSkirmishGame(true);
++				aiVsAiButton.Disabled = !hasMaps;
++			}
++
+ 			var loadButton = singleplayerMenu.Get<ButtonWidget>("LOAD_BUTTON");
+ 			loadButton.IsDisabled = () => !GameSaveBrowserLogic.IsLoadPanelEnabled(modData.Manifest);
+ 			loadButton.OnClick = OpenGameSaveBrowserPanel;
+@@ -447,7 +455,7 @@
+ 			rootMenu.Parent.RemoveChild(rootMenu);
+ 		}
+ 
+-		void StartSkirmishGame()
++		void StartSkirmishGame(bool aiVsAi = false)
+ 		{
+ 			var map = modData.MapCache.ChooseInitialMap(modData.MapCache.PickLastModifiedMap(MapVisibility.Lobby) ?? Game.Settings.Server.Map, Game.CosmeticRandom);
+ 			Game.Settings.Server.Map = map;
+@@ -455,7 +463,7 @@
+ 
+ 			ConnectionLogic.Connect(Game.CreateLocalServer(map),
+ 				"",
+-				OpenSkirmishLobbyPanel,
++				() => OpenSkirmishLobbyPanel(aiVsAi),
+ 				() => { Game.CloseServer(); SwitchMenu(MenuType.Main); });
+ 		}
+ 
+@@ -479,14 +487,15 @@
+ 			});
+ 		}
+ 
+-		void OpenSkirmishLobbyPanel()
++		void OpenSkirmishLobbyPanel(bool aiVsAi = false)
+ 		{
+ 			SwitchMenu(MenuType.None);
+ 			Game.OpenWindow("SERVER_LOBBY", new WidgetArgs
+ 			{
+ 				{ "onExit", () => { Game.Disconnect(); SwitchMenu(MenuType.Singleplayer); } },
+ 				{ "onStart", () => { RemoveShellmapUI(); lastGameState = MenuPanel.Skirmish; } },
+-				{ "skirmishMode", true }
++				{ "skirmishMode", true },
++				{ "aiVsAi", aiVsAi }
+ 			});
+ 		}
+ 
+--- a/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyLogic.cs
+@@ -63,6 +63,7 @@
+ 
+ 		bool chatEnabled;
+ 		bool addBotOnMapLoad;
++		readonly bool aiVsAi;
+ 		bool disableTeamChat;
+ 		bool insufficientPlayerSpawns;
+ 		bool teamChat;
+@@ -123,7 +124,8 @@
+ 					{
+ 						{ "onExit", onExit },
+ 						{ "onStart", onStart },
+-						{ "skirmishMode", false }
++						{ "skirmishMode", false },
++						{ "aiVsAi", false }
+ 					});
+ 				};
+ 
+@@ -143,7 +145,7 @@
+ 
+ 		[ObjectCreator.UseCtor]
+ 		internal LobbyLogic(Widget widget, ModData modData, WorldRenderer worldRenderer, OrderManager orderManager,
+-			Action onExit, Action onStart, bool skirmishMode, Dictionary<string, MiniYaml> logicArgs)
++			Action onExit, Action onStart, bool skirmishMode, bool aiVsAi, Dictionary<string, MiniYaml> logicArgs)
+ 		{
+ 			map = MapCache.UnknownMap;
+ 			lobby = widget;
+@@ -153,6 +155,7 @@
+ 			this.onStart = onStart;
+ 			this.onExit = onExit;
+ 			this.skirmishMode = skirmishMode;
++			this.aiVsAi = aiVsAi;
+ 
+ 			// TODO: This needs to be reworked to support per-map tech levels, bots, etc.
+ 			modRules = modData.DefaultRules;
+@@ -594,11 +597,30 @@
+ 
+ 				if (addBotOnMapLoad)
+ 				{
+-					var slot = orderManager.LobbyInfo.FirstEmptyBotSlot();
+-					var bot = map.PlayerActorInfo.TraitInfos<IBotInfo>().Select(t => t.Type).FirstOrDefault();
+ 					var botController = orderManager.LobbyInfo.Clients.FirstOrDefault(c => c.IsAdmin);
+-					if (slot != null && bot != null)
+-						orderManager.IssueOrder(Order.Command($"slot_bot {slot} {botController.Index} {bot}"));
++					if (aiVsAi && botController != null)
++					{
++						// Thor AI vs AI: the local player only spectates, every bot slot gets a bot.
++						// "spectate" must come first: slot_bot rejects a slot held by a human.
++						var bots = map.PlayerActorInfo.TraitInfos<IBotInfo>().Select(t => t.Type).ToList();
++						orderManager.IssueOrder(Order.Command("spectate"));
++						foreach (var slot in orderManager.LobbyInfo.Slots)
++						{
++							var occupant = orderManager.LobbyInfo.ClientInSlot(slot.Key);
++							if (slot.Value.AllowBots && bots.Count > 0 && (occupant == null || occupant.Bot != null || occupant.Index == botController.Index))
++								orderManager.IssueOrder(Order.Command($"slot_bot {slot.Key} {botController.Index} {bots.Random(Game.CosmeticRandom)}"));
++						}
++
++						// Free-for-all: no shared teams between the bots
++						orderManager.IssueOrder(Order.Command("assignteams 0"));
++					}
++					else
++					{
++						var slot = orderManager.LobbyInfo.FirstEmptyBotSlot();
++						var bot = map.PlayerActorInfo.TraitInfos<IBotInfo>().Select(t => t.Type).FirstOrDefault();
++						if (slot != null && bot != null && botController != null)
++							orderManager.IssueOrder(Order.Command($"slot_bot {slot} {botController.Index} {bot}"));
++					}
+ 
+ 					addBotOnMapLoad = false;
+ 				}
+--- a/OpenRA.Mods.Common/Widgets/Logic/MultiplayerLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/MultiplayerLogic.cs
+@@ -103,7 +103,8 @@
+ 			{
+ 				{ "onStart", onStart },
+ 				{ "onExit", onLobbyExit },
+-				{ "skirmishMode", false }
++				{ "skirmishMode", false },
++				{ "aiVsAi", false }
+ 			});
+ 		}
+ 

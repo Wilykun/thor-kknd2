@@ -45,6 +45,8 @@ public sealed class DeckSnapshot
 
 	public int Tick;
 	public bool Playing;
+	public bool Spectator; // AI vs AI: no local player, the deck only watches
+	public string Winner = ""; // spectator: name of the winning bot once the match ends
 	public bool GameOver;
 	public bool Won;
 	public string Faction = "";
@@ -295,6 +297,20 @@ public class ThorDeckBridge : ITick, IWorldLoaded, INotifyActorDisposing
 		s.CamY = tl.Y / (float)ts.Height;
 		s.CamW = (br.X - tl.X) / (float)ts.Width;
 		s.CamH = (br.Y - tl.Y) / (float)ts.Height;
+
+		s.Spectator = player == null;
+		if (player == null)
+		{
+			// AI vs AI: the match is over once a bot has won (or only one combatant is left standing)
+			var combatants = world.Players.Where(p => !p.NonCombatant).ToList();
+			var winner = combatants.FirstOrDefault(p => p.WinState == WinState.Won)
+				?? (combatants.Count > 1 && combatants.Count(p => p.WinState != WinState.Lost) == 1
+					? combatants.First(p => p.WinState != WinState.Lost) : null);
+			s.Playing = winner == null;
+			s.GameOver = winner != null;
+			s.Won = winner != null;
+			s.Winner = winner?.PlayerName ?? "";
+		}
 
 		if (player != null)
 		{

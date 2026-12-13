@@ -254,7 +254,10 @@ public class DeckView : View
 		{
 			var banner = new RectF(448, 380, 1224, 500);
 			Plate(c, banner, true);
-			TxtCenter(c, snap.Won ? (de ? "SIEG" : "VICTORY") : (de ? "NIEDERLAGE" : "DEFEAT"), banner.CenterX(), banner.Top + 30, 4, snap.Won ? Good : Bad);
+			var bannerText = snap.Spectator
+				? Fit((snap.Winner.Length > 0 ? snap.Winner.ToUpperInvariant() + " " : "") + (de ? "GEWINNT" : "WINS"), banner.Width() - 40, 4)
+				: snap.Won ? (de ? "SIEG" : "VICTORY") : (de ? "NIEDERLAGE" : "DEFEAT");
+			TxtCenter(c, bannerText, banner.CenterX(), banner.Top + 30, 4, snap.Won ? Good : Bad);
 		}
 
 		if (Java.Lang.JavaSystem.CurrentTimeMillis() < toastUntil)
@@ -272,7 +275,7 @@ public class DeckView : View
 	{
 		if (art?.Logo is { } logo)
 			c.DrawBitmap(logo, null, new RectF(16, 8, 16 + 24 * P, 8 + 24 * P), pix);
-		var faction = snap.Faction switch { "survivors" => "SURVIVORS", "evolved" => "EVOLVED", "series9" => "SERIES 9", _ => "KKND2 THOR" };
+		var faction = snap.Spectator ? "AI VS AI" : snap.Faction switch { "survivors" => "SURVIVORS", "evolved" => "EVOLVED", "series9" => "SERIES 9", _ => "KKND2 THOR" };
 		Txt(c, faction, 104, 8, 3, accent);
 		if (snap.MapWidth > 0)
 		{
