@@ -344,6 +344,38 @@ scrollheader:
 scrollheader-highlighted:
 	Inherits: button-hover
 
+# Dropdown spectator (Disable Shroud dll) memakai nama observer-* dari chrome common;
+# tanpa alias ini DrawPanel melempar exception dan game crash saat dropdown dibuka.
+observer-scrollpanel-button:
+	Inherits: scrollpanel-button
+
+observer-scrollpanel-button-hover:
+	Inherits: scrollpanel-button-hover
+
+observer-scrollpanel-button-pressed:
+	Inherits: scrollpanel-button-pressed
+
+observer-scrollpanel-button-disabled:
+	Inherits: scrollpanel-button-disabled
+
+observer-scrollitem:
+	Inherits: scrollitem
+
+observer-scrollitem-hover:
+	Inherits: scrollitem-hover
+
+observer-scrollitem-pressed:
+	Inherits: scrollitem-pressed
+
+observer-scrollheader:
+	Inherits: scrollheader
+
+observer-scrollitem-highlighted:
+	Inherits: scrollitem-highlighted
+
+observer-scrollheader-highlighted:
+	Inherits: scrollheader-highlighted
+
 mainmenu-border:
 	Inherits: ^Dialog
 	PanelRegion: 650, 389, 39, 39, 38, 38, 39, 39

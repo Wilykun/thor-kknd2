@@ -30,6 +30,7 @@ public static class ThorInput
 
 	static void Frame()
 	{
+		ThorOverlay.FrameCount++;
 		ThorDeckBridge.Pump();
 
 		// OpenRA renders on its own thread, so the GL context is not current here: find the (only) SDL window instead
@@ -148,12 +149,17 @@ public static class ThorInput
 		r2 = rt;
 	}
 
-	// ---- touch on the top screen (SDL's own touch->mouse emulation is off, see GameMain) ----
-	// 1 finger: left button (down after a short delay, so a second finger can turn it into a gesture),
-	// 2 fingers: drag = scroll the map, short tap = right click at the midpoint.
-	static int touchState; // 0 idle, 1 pending, 2 left held, 3 two-finger gesture
+	// ---- touch (SDL's own touch->mouse emulation is off, see GameMain) ----
+	// Di dalam game: seret 1 jari = geser kamera ke semua arah (mode "pan", default),
+	// ketuk = klik kiri (pilih/perintah), tahan lama lalu seret = kotak seleksi,
+	// cubit 2 jari = zoom + geser kamera, ketuk 2 jari = klik kanan di titik tengah.
+	// Di menu/lobi (belum ada world) seret 1 jari tetap klik kiri tahan seperti mouse,
+	// supaya daftar/menu bisa digeser. Mode seret "select" mengembalikan perilaku lama.
+	static int touchState; // 0 idle, 1 pending tap, 2 pan 1 jari, 3 gesture 2 jari, 4 kotak seleksi, 5 tunggu semua jari lepas
 	static long touchStart;
-	static float tx, ty, gx, gy, gStartX, gStartY;
+	static float tx, ty; // posisi awal jari pertama
+	static float lx, ly; // posisi terakhir jari pertama / titik tengah 2 jari
+	static float gStartX, gStartY, gDist, gStartDist;
 
 	static void Touch(IntPtr window)
 	{
@@ -164,6 +170,7 @@ public static class ThorInput
 		var n = SDL.SDL_GetNumTouchFingers(dev);
 		SDL.SDL_GetWindowSize(window, out var ww, out var wh);
 		var now = Environment.TickCount64;
+		var sens = ThorSettings.PanSensitivity;
 
 		(float X, float Y) Finger(int i)
 		{
@@ -176,20 +183,25 @@ public static class ThorInput
 			var (ax, ay) = Finger(0);
 			var (bx, by) = Finger(1);
 			float mx = (ax + bx) / 2, my = (ay + by) / 2;
-			if (touchState == 2)
-				Click(window, SDL.SDL_BUTTON_LEFT, false, tx, ty); // finish what the first finger started
+			var dist = MathF.Sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by));
+			if (touchState == 4)
+				Click(window, SDL.SDL_BUTTON_LEFT, false, lx, ly); // akhiri kotak seleksi yang sedang jalan
 			if (touchState != 3)
 			{
 				touchState = 3;
-				gStartX = gx = mx;
-				gStartY = gy = my;
+				gStartX = lx = mx;
+				gStartY = ly = my;
+				gStartDist = gDist = dist;
 				touchStart = now;
 			}
-			else
+			else if (ThorDeckBridge.Renderer is { } wr)
 			{
-				ThorDeckBridge.Renderer?.Viewport.Scroll(new OpenRA.float2(gx - mx, gy - my), false);
-				gx = mx;
-				gy = my;
+				wr.Viewport.Scroll(new OpenRA.float2((lx - mx) * sens, (ly - my) * sens), false);
+				if (gDist > 1 && dist > 1)
+					wr.Viewport.AdjustZoom(MathF.Log(dist / gDist), new OpenRA.int2((int)mx, (int)my));
+				lx = mx;
+				ly = my;
+				gDist = dist;
 			}
 
 			return;
@@ -203,44 +215,79 @@ public static class ThorInput
 				case 0:
 					touchState = 1;
 					touchStart = now;
-					tx = fx;
-					ty = fy;
-					cx = fx;
-					cy = fy;
+					tx = lx = cx = fx;
+					ty = ly = cy = fy;
 					Motion(window, (int)fx, (int)fy);
 					break;
-				case 1 when now - touchStart > 70 || Math.Abs(fx - tx) + Math.Abs(fy - ty) > 24:
-					Click(window, SDL.SDL_BUTTON_LEFT, true, tx, ty);
-					touchState = 2;
-					goto case 2;
-				case 2:
-					if (Math.Abs(fx - tx) + Math.Abs(fy - ty) > 0.5f)
+				case 1:
+				{
+					var moved = MathF.Sqrt((fx - tx) * (fx - tx) + (fy - ty) * (fy - ty));
+					if (moved > 28)
 					{
-						tx = cx = fx;
-						ty = cy = fy;
+						if (ThorSettings.DragMode == "pan" && ThorDeckBridge.Renderer is { } wr)
+						{
+							touchState = 2;
+							wr.Viewport.Scroll(new OpenRA.float2((lx - fx) * sens, (ly - fy) * sens), false);
+						}
+						else
+						{
+							touchState = 4;
+							Click(window, SDL.SDL_BUTTON_LEFT, true, tx, ty);
+							Motion(window, (int)fx, (int)fy);
+						}
+
+						lx = cx = fx;
+						ly = cy = fy;
+					}
+					else if (now - touchStart > 450 && ThorDeckBridge.Renderer != null)
+					{
+						// tahan lama tanpa bergerak: mulai kotak seleksi dari titik awal
+						touchState = 4;
+						Click(window, SDL.SDL_BUTTON_LEFT, true, tx, ty);
+					}
+
+					break;
+				}
+
+				case 2:
+					ThorDeckBridge.Renderer?.Viewport.Scroll(new OpenRA.float2((lx - fx) * sens, (ly - fy) * sens), false);
+					lx = cx = fx;
+					ly = cy = fy;
+					break;
+				case 4:
+					if (Math.Abs(fx - lx) + Math.Abs(fy - ly) > 0.5f)
+					{
+						lx = cx = fx;
+						ly = cy = fy;
 						Motion(window, (int)fx, (int)fy);
 					}
 
+					break;
+				case 3:
+					// satu jari lepas dari gesture 2 jari: jangan jadikan ketukan/geseran baru
+					touchState = 5;
 					break;
 			}
 
 			return;
 		}
 
-		// no finger
+		// tidak ada jari
 		switch (touchState)
 		{
 			case 1:
 				Click(window, SDL.SDL_BUTTON_LEFT, true, tx, ty);
 				Click(window, SDL.SDL_BUTTON_LEFT, false, tx, ty);
 				break;
-			case 2:
-				Click(window, SDL.SDL_BUTTON_LEFT, false, tx, ty);
+			case 4:
+				Click(window, SDL.SDL_BUTTON_LEFT, false, lx, ly);
 				break;
-			case 3 when now - touchStart < 350 && Math.Abs(gx - gStartX) + Math.Abs(gy - gStartY) < 30:
-				Motion(window, (int)gx, (int)gy);
-				Click(window, SDL.SDL_BUTTON_RIGHT, true, gx, gy);
-				Click(window, SDL.SDL_BUTTON_RIGHT, false, gx, gy);
+			case 3 when now - touchStart < 350
+				&& Math.Abs(lx - gStartX) + Math.Abs(ly - gStartY) < 30
+				&& (gStartDist <= 1 || Math.Abs(gDist / gStartDist - 1) < 0.15f):
+				Motion(window, (int)lx, (int)ly);
+				Click(window, SDL.SDL_BUTTON_RIGHT, true, lx, ly);
+				Click(window, SDL.SDL_BUTTON_RIGHT, false, lx, ly);
 				break;
 		}
 

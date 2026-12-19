@@ -43,8 +43,9 @@ Bahasa Jerman: [di bawah](#deutsch).
 
 Video: [update 0.2.0](https://youtu.be/bI8RbqBXaN0) · [showcase](https://youtu.be/qjxeIWKOAXM) · [panduan install](https://youtu.be/-_eO1crVv4I)
 
-- **Layar atas:** medan perang layar penuh, tanpa sidebar. Sentuh: ketuk = pilih / perintah,
-  seret = kotak pilihan, seret dua jari = geser kamera, ketuk dua jari = batal pilih.
+- **Layar atas:** medan perang layar penuh. Sentuh: **seret 1 jari = geser kamera** ke semua arah,
+  ketuk = pilih / perintah, tahan lama lalu seret = kotak seleksi, cubit 2 jari = zoom + geser,
+  ketuk 2 jari = klik kanan / batal pilih.
 - **Layar bawah (deck):** tampilannya mengikuti fraksimu — plat tombol sidebar, simbol, dan font bitmap
   asli game dibaca dari file yang kamu impor (logam Survivors, batu Evolved, baja Series 9).
   - **Menu bangun** Infanteri / Kendaraan / Bangunan / Pertahanan di balik tombol menu asli game, satu
@@ -118,8 +119,32 @@ Cara pakainya:
 
 Syaratnya sama seperti skirmish biasa: folder game Steam sudah diimpor (lihat Cara install).
 Mode ini memakai spectator dan bot bawaan engine OpenRA, jadi tidak perlu file tambahan.
+Sebagai penonton seluruh map terlihat (fog dimatikan) dan zoom-out dibuka; seret 1 jari untuk
+mengikuti pertempuran.
 
-## Batasan yang diketahui (v0.2.0)
+## HP satu layar, pengaturan, dan FPS debug (v0.2.2)
+
+APK ini juga jalan di HP Android biasa (satu layar, arm64), bukan cuma AYN Thor dual-screen.
+Di pojok kiri atas layar game ada tombol **⚙** (pengaturan) dan **?** (bantuan kontrol sentuh):
+
+- **Mode tampilan: Otomatis / HP / Console.** Otomatis memakai deck layar bawah hanya bila ada
+  layar kedua. **HP** = satu layar, menu bangun tampil di sidebar kanan bawaan game.
+  **Console** = dual-screen, menu bangun di deck layar bawah. Perubahan mode tampilan berlaku
+  setelah game dibuka ulang.
+- **Seret 1 jari: Geser kamera / Kotak seleksi** (berlaku realtime). Tahan lama lalu seret selalu
+  membuat kotak seleksi.
+- **Sensitivitas geser kamera** 0,5×–2,5× (realtime).
+- **Ukuran UI: Otomatis / Kecil / Sedang / Besar** untuk semua halaman (menu utama, lobby,
+  pengaturan, pilihan map, sidebar in-game). Otomatis mendeteksi ukuran layar dan kerapatan HP
+  lalu menskala UI agar tombol cukup besar disentuh dan teks terbaca, tanpa memotong panel.
+  Tombol menu utama juga diperbesar. Perubahan ukuran UI berlaku setelah game dibuka ulang.
+- **Debug: FPS nyala/mati** — teks FPS kecil di pojok kiri atas, default mati, bisa diubah realtime.
+- **Tombol Keluar** di pojok kiri atas muncul saat pertandingan berjalan (solo maupun AI vs AI);
+  ketuk untuk kembali ke lobby/menu utama, ada konfirmasi dulu biar tidak kepencet.
+
+Game berjalan fullscreen pas ukuran layar asli HP. Bantuan kontrol sentuh lengkap ada di tombol **?**.
+
+## Batasan yang diketahui
 
 - **Belum ada campaign** (17 misi per fraksi butuh script misinya sendiri). Hanya skirmish
   (termasuk mode AI vs AI di atas).
@@ -129,7 +154,8 @@ Mode ini memakai spectator dan bot bawaan engine OpenRA, jadi tidak perlu file t
 - Multiplayer lewat jaringan belum dites.
 - Load save game bisa kembali "out of sync" dan ter-pause setelah unit dilatih atau riset dilakukan
   sebelum save. Karena itu deck hanya punya tombol Save, tidak ada tombol Load.
-- Dites di AYN Thor (Android 13) dengan versi Steam.
+- Dites di AYN Thor (Android 13) dengan versi Steam; mode HP satu layar (v0.2.2) masih perlu
+  konfirmasi hasil di HP masing-masing.
 
 ## Build dari source
 

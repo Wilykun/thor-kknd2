@@ -11,21 +11,21 @@ Container@MAINMENU:
 				MuteAudioKey: ToggleMute
 		Image@LOGO:
 			X: (WINDOW_RIGHT - 512) / 2
-			Y: 30
+			Y: 14
 			ImageCollection: logos
 			ImageName: logo
 		Label@VERSION_LABEL:
 			X: (WINDOW_RIGHT - WIDTH) / 2
-			Y: 300
+			Y: 150
 			Height: 25
 			Align: Center
 			Font: Regular
 			Shadow: true
 		Container@MENUS:
 			X: WINDOW_RIGHT / 2 - WIDTH / 2
-			Y: (WINDOW_BOTTOM - 350) / 2 - HEIGHT / 2 + 350
-			Width: 200
-			Height: 320
+			Y: WINDOW_BOTTOM - HEIGHT - 12
+			Width: 280
+			Height: 400
 			Children:
 				Background@MAIN_MENU:
 					Width: PARENT_RIGHT
@@ -41,44 +41,44 @@ Container@MAINMENU:
 							Font: Bold
 						Button@SINGLEPLAYER_BUTTON:
 							X: PARENT_RIGHT / 2 - WIDTH / 2
-							Y: 60
-							Width: 140
-							Height: 30
+							Y: 58
+							Width: 216
+							Height: 44
 							Text: Singleplayer
 							Font: Bold
 						Button@MULTIPLAYER_BUTTON:
 							X: PARENT_RIGHT / 2 - WIDTH / 2
-							Y: 100
-							Width: 140
-							Height: 30
+							Y: 112
+							Width: 216
+							Height: 44
 							Text: Multiplayer
 							Font: Bold
 						Button@SETTINGS_BUTTON:
 							X: PARENT_RIGHT / 2 - WIDTH / 2
-							Y: 140
-							Width: 140
-							Height: 30
+							Y: 166
+							Width: 216
+							Height: 44
 							Text: Settings
 							Font: Bold
 						Button@EXTRAS_BUTTON:
 							X: PARENT_RIGHT / 2 - WIDTH / 2
-							Y: 180
-							Width: 140
-							Height: 30
+							Y: 220
+							Width: 216
+							Height: 44
 							Text: Extras
 							Font: Bold
 						Button@CONTENT_BUTTON:
 							X: PARENT_RIGHT / 2 - WIDTH / 2
-							Y: 220
-							Width: 140
-							Height: 30
+							Y: 274
+							Width: 216
+							Height: 44
 							Text: Manage Content
 							Font: Bold
 						Button@QUIT_BUTTON:
 							X: PARENT_RIGHT / 2 - WIDTH / 2
-							Y: 260
-							Width: 140
-							Height: 30
+							Y: 328
+							Width: 216
+							Height: 44
 							Text: Quit
 							Font: Bold
 				Background@SINGLEPLAYER_MENU:
@@ -95,38 +95,38 @@ Container@MAINMENU:
 							Font: Bold
 						Button@SKIRMISH_BUTTON:
 							X: PARENT_RIGHT / 2 - WIDTH / 2
-							Y: 60
-							Width: 140
-							Height: 30
+							Y: 58
+							Width: 216
+							Height: 44
 							Text: Skirmish
 							Font: Bold
 						Button@AI_VS_AI_BUTTON:
 							X: PARENT_RIGHT / 2 - WIDTH / 2
-							Y: 100
-							Width: 140
-							Height: 30
+							Y: 112
+							Width: 216
+							Height: 44
 							Text: AI vs AI
 							Font: Bold
 						Button@MISSIONS_BUTTON:
 							X: PARENT_RIGHT / 2 - WIDTH / 2
-							Y: 140
-							Width: 140
-							Height: 30
+							Y: 166
+							Width: 216
+							Height: 44
 							Text: Missions
 							Font: Bold
 						Button@LOAD_BUTTON:
 							X: PARENT_RIGHT / 2 - WIDTH / 2
-							Y: 180
-							Width: 140
-							Height: 30
+							Y: 220
+							Width: 216
+							Height: 44
 							Text: Load
 							Font: Bold
 						Button@BACK_BUTTON:
 							X: PARENT_RIGHT / 2 - WIDTH / 2
 							Key: escape
-							Y: 260
-							Width: 140
-							Height: 30
+							Y: 328
+							Width: 216
+							Height: 44
 							Text: Back
 							Font: Bold
 				Background@EXTRAS_MENU:
@@ -143,45 +143,45 @@ Container@MAINMENU:
 							Font: Bold
 						Button@REPLAYS_BUTTON:
 							X: PARENT_RIGHT / 2 - WIDTH / 2
-							Y: 60
-							Width: 140
-							Height: 30
+							Y: 58
+							Width: 216
+							Height: 44
 							Text: Replays
 							Font: Bold
 						Button@MUSIC_BUTTON:
 							X: PARENT_RIGHT / 2 - WIDTH / 2
-							Y: 100
-							Width: 140
-							Height: 30
+							Y: 112
+							Width: 216
+							Height: 44
 							Text: Music
 							Font: Bold
 						Button@MAP_EDITOR_BUTTON:
 							X: PARENT_RIGHT / 2 - WIDTH / 2
-							Y: 140
-							Width: 140
-							Height: 30
+							Y: 166
+							Width: 216
+							Height: 44
 							Text: Map Editor
 							Font: Bold
 						Button@ASSETBROWSER_BUTTON:
 							X: PARENT_RIGHT / 2 - WIDTH / 2
-							Y: 180
-							Width: 140
-							Height: 30
+							Y: 220
+							Width: 216
+							Height: 44
 							Text: Asset Browser
 							Font: Bold
 						Button@CREDITS_BUTTON:
 							X: PARENT_RIGHT / 2 - WIDTH / 2
-							Y: 220
-							Width: 140
-							Height: 30
+							Y: 274
+							Width: 216
+							Height: 44
 							Text: Credits
 							Font: Bold
 						Button@BACK_BUTTON:
 							X: PARENT_RIGHT / 2 - WIDTH / 2
 							Key: escape
-							Y: 260
-							Width: 140
-							Height: 30
+							Y: 328
+							Width: 216
+							Height: 44
 							Text: Back
 							Font: Bold
 				Background@MAP_EDITOR_MENU:
@@ -198,24 +198,24 @@ Container@MAINMENU:
 							Font: Bold
 						Button@NEW_MAP_BUTTON:
 							X: PARENT_RIGHT / 2 - WIDTH / 2
-							Y: 60
-							Width: 140
-							Height: 30
+							Y: 58
+							Width: 216
+							Height: 44
 							Text: New Map
 							Font: Bold
 						Button@LOAD_MAP_BUTTON:
 							X: PARENT_RIGHT / 2 - WIDTH / 2
-							Y: 100
-							Width: 140
-							Height: 30
+							Y: 112
+							Width: 216
+							Height: 44
 							Text: Load Map
 							Font: Bold
 						Button@BACK_BUTTON:
 							X: PARENT_RIGHT / 2 - WIDTH / 2
 							Key: escape
-							Y: 260
-							Width: 140
-							Height: 30
+							Y: 328
+							Width: 216
+							Height: 44
 							Text: Back
 							Font: Bold
 		Container@PERFORMANCE_INFO:

@@ -6,7 +6,9 @@ using Android.Views;
 
 namespace ThorKKND2.Deck;
 
-/// Shows the deck on the Thor's lower screen while the game activity is in front.
+/// Shows the deck on the Thor's lower screen while the game activity is in front
+/// (mode Console / Otomatis dengan layar kedua), and attaches the touch overlay
+/// (pengaturan + bantuan + FPS) to the game screen in every mode.
 public class DeckHost : Java.Lang.Object, Application.IActivityLifecycleCallbacks
 {
 	DeckPresentation? deck;
@@ -15,7 +17,20 @@ public class DeckHost : Java.Lang.Object, Application.IActivityLifecycleCallback
 
 	public void OnActivityResumed(Activity activity)
 	{
-		if (!IsGame(activity) || deck?.IsShowing == true)
+		if (!IsGame(activity))
+			return;
+
+		ThorSettings.Load(activity);
+		ThorOverlay.Attach(activity);
+
+		if (ThorSettings.DisplayMode == "hp")
+		{
+			deck?.Dismiss();
+			deck = null;
+			return;
+		}
+
+		if (deck?.IsShowing == true)
 			return;
 
 		var dm = (DisplayManager)activity.GetSystemService(Context.DisplayService)!;

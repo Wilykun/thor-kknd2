@@ -249,6 +249,10 @@ Fonts:
 		Size: 32
 		Ascender: 26
 
+# HP satu layar: izinkan UIScale lebih besar (UI lebih besar) sampai tinggi efektif 600
+WorldViewportSizes:
+	MinEffectiveResolution: 900, 600
+
 Missions:
 
 MapGrid:

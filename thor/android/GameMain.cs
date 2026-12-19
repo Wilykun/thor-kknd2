@@ -30,7 +30,46 @@ public static class GameMain
 			}
 			MapNativeLibraries();
 			Environment.SetEnvironmentVariable("OPENRA_BUNDLED_ASSEMBLIES", "1");
-			OpenRA.Mods.OpenKrush.Thor.ThorDeckBridge.HideSidebar = true;
+			ThorSettings.Load(app);
+
+			// Mode tampilan: "console" (dual-screen) memakai deck layar bawah dan menyembunyikan
+			// sidebar bawaan; "hp" (satu layar) menampilkan sidebar bawaan karena deck tidak ada.
+			// "auto" memilih console hanya bila memang ada layar kedua (AYN Thor).
+			var dm = (Android.Hardware.Display.DisplayManager)app.GetSystemService(Android.Content.Context.DisplayService)!;
+			var displays = dm.GetDisplays() ?? Array.Empty<Android.Views.Display>();
+			var hasSecondDisplay = displays.Any(d => d.DisplayId != 0);
+			var consoleMode = ThorSettings.DisplayMode == "console"
+				|| (ThorSettings.DisplayMode != "hp" && hasSecondDisplay);
+			OpenRA.Mods.OpenKrush.Thor.ThorDeckBridge.HideSidebar = consoleMode;
+			Log.Info(Tag, $"display mode={ThorSettings.DisplayMode} console={consoleMode} displays={displays.Length}");
+
+			// Ukuran layar asli (landscape) supaya fullscreen pas, tanpa strip hitam SDL.
+			var main = displays.FirstOrDefault(d => d.DisplayId == 0) ?? displays.FirstOrDefault();
+			var size = new Android.Graphics.Point();
+			main?.GetRealSize(size);
+			var screenW = Math.Max(size.X, size.Y);
+			var screenH = Math.Min(size.X, size.Y);
+			if (screenW <= 0 || screenH <= 0)
+			{
+				screenW = 1920;
+				screenH = 1080;
+			}
+
+			// Ukuran UI: UIScale dihitung dari tinggi layar asli supaya tombol/teks pas disentuh
+			// di HP (target tinggi logis lebih kecil = UI lebih besar), tanpa memotong panel
+			// 600px (lobby/pengaturan/pilihan map). Console dual-screen tetap skala lama.
+			var density = app.Resources!.DisplayMetrics!.Density;
+			var targetHeight = ThorSettings.UiSize switch
+			{
+				"small" => 720f,
+				"medium" => 660f,
+				"large" => 620f,
+				_ => consoleMode ? 720f : density >= 2.5f ? 640f : density >= 2f ? 660f : 720f,
+			};
+			var uiScale = Math.Clamp(screenH / targetHeight, 1f, 1.8f);
+			uiScale = Math.Min(uiScale, screenW / 1024f); // lebar logis jangan terlalu sempit
+			Log.Info(Tag, $"ui size={ThorSettings.UiSize} density={density} scale={uiScale:0.00} effective={screenW / uiScale:0}x{screenH / uiScale:0}");
+
 			ThorInput.Install();
 			SDL2.SDL.SDL_SetHint(SDL2.SDL.SDL_HINT_TOUCH_MOUSE_EVENTS, "0"); // touch is translated in ThorInput
 
@@ -41,8 +80,10 @@ public static class GameMain
 				"Engine.ModSearchPaths=" + Path.Combine(DataDir, "mods") + "," + Path.Combine(DataDir, "engine", "mods"),
 				"Engine.SupportDir=" + SupportDir,
 				"Graphics.GLProfile=Embedded",
-				"Graphics.Mode=Fullscreen",
-				"Graphics.UIScale=1.5",
+				"Graphics.Mode=PseudoFullscreen",
+				$"Graphics.FullscreenSize={screenW},{screenH}",
+				$"Graphics.WindowedSize={screenW},{screenH}",
+				"Graphics.UIScale=" + uiScale.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture),
 				"Graphics.ViewportDistance=Close", // world at an integer 2x zoom (960x540 view); "Medium" gave 1.5x = uneven pixels
 				"Graphics.DisableHardwareCursors=True", // Android shows no SDL cursor without a mouse; the stick needs a visible one // 6" 1080p screen: OpenRA's UI at 1280x720 logical
 				// offline handheld: no telemetry, news or version checks; touch/stick instead of edge scrolling

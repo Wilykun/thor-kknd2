@@ -245,6 +245,14 @@ public class ThorDeckBridge : ITick, IWorldLoaded, INotifyActorDisposing
 		{
 			Renderer = worldRenderer;
 			BaseTimestep = w.Timestep;
+
+			if (w.LocalPlayer == null)
+			{
+				// AI vs AI (spectator): seluruh map harus terlihat, fog/shroud jangan
+				// menghitamkan map, dan zoom-out dibuka supaya bisa melihat lebih luas.
+				w.RenderPlayer = null;
+				worldRenderer.Viewport.UnlockMinimumZoom(0.5f);
+			}
 		}
 	}
 
@@ -266,6 +274,9 @@ public class ThorDeckBridge : ITick, IWorldLoaded, INotifyActorDisposing
 			return;
 
 		OnTick?.Invoke(world, this.wr);
+
+		// Catatan: RenderPlayer spectator hanya diset null saat world load (lihat WorldLoaded),
+		// jangan dipaksa tiap tick — dropdown Disable Shroud/pilihan pemain harus bisa mengubahnya.
 
 		if (HideSidebar && Ui.Root.GetOrNull(SidebarWidget.Identifier) is { Visible: true } sidebar)
 			sidebar.Visible = false;
@@ -652,6 +663,24 @@ public class ThorDeckBridge : ITick, IWorldLoaded, INotifyActorDisposing
 		{
 			if (world.Selection.Actors.Any(a => a.IsInWorld))
 				wr.Viewport.Center(world.Selection.Actors.Where(a => a.IsInWorld));
+		});
+	}
+
+	/// <summary>
+	/// Keluar dari pertandingan (solo maupun AI vs AI) kembali ke menu utama/lobby,
+	/// sama seperti tombol Leave di menu in-game bawaan engine: putuskan sesi lokal,
+	/// reset UI, muat shell map (menu utama). Dijalankan di thread game lewat antrean perintah.
+	/// </summary>
+	public static void LeaveGame()
+	{
+		Post((world, _) =>
+		{
+			if (!Game.IsCurrentWorld(world))
+				return;
+
+			Game.Disconnect();
+			Ui.ResetAll();
+			Game.LoadShellMap();
 		});
 	}
 
