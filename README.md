@@ -126,6 +126,14 @@ Mode ini memakai spectator dan bot bawaan engine OpenRA, jadi tidak perlu file t
 Sebagai penonton seluruh map terlihat (fog dimatikan) dan zoom-out dibuka; seret 1 jari untuk
 mengikuti pertempuran.
 
+## Perbaikan v0.2.7
+
+- Tab **Settings HP/Android** tidak lagi berdesakan: layout ScrollPanel kini dihitung ulang
+  sesudah panel dimuat (seperti panel Settings bawaan), semua baris tampil rapi berurutan.
+- Klik item dropdown (slot pemain, warna, faction, team, handicap, spawn) dan ketuk di luar
+  dropdown tidak lagi bisa membuat game crash ke home; error handler dicatat di log saja.
+- Alias koleksi chrome yang hilang ditambah (`panel-black`, `strategic`, varian scrollitem).
+
 ## HP satu layar, pengaturan, performa, dan FPS debug (v0.2.6)
 
 v0.2.6 memindahkan input sentuh ke kode asli engine: event jari SDL diterjemahkan langsung

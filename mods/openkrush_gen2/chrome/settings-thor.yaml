@@ -22,7 +22,7 @@ Container@THOR_PANEL:
 					Children:
 						Label@THOR_DISPLAY_LABEL:
 							X: 10
-							Width: PARENT_RIGHT
+							Width: PARENT_RIGHT - 20
 							Height: 20
 							Font: Regular
 							Text: Mode tampilan (berlaku setelah game dibuka ulang)
@@ -38,7 +38,7 @@ Container@THOR_PANEL:
 					Children:
 						Label@THOR_DRAG_LABEL:
 							X: 10
-							Width: PARENT_RIGHT
+							Width: PARENT_RIGHT - 20
 							Height: 20
 							Font: Regular
 							Text: Seret 1 jari di dalam game
@@ -54,7 +54,7 @@ Container@THOR_PANEL:
 					Children:
 						Label@THOR_PAN_SENSITIVITY_LABEL:
 							X: 10
-							Width: PARENT_RIGHT
+							Width: PARENT_RIGHT - 20
 							Height: 20
 							Font: Regular
 						Slider@THOR_PAN_SENSITIVITY:
@@ -68,7 +68,7 @@ Container@THOR_PANEL:
 					Children:
 						Label@THOR_UI_LABEL:
 							X: 10
-							Width: PARENT_RIGHT
+							Width: PARENT_RIGHT - 20
 							Height: 20
 							Font: Regular
 							Text: Ukuran UI semua halaman (langsung terasa)
@@ -84,7 +84,7 @@ Container@THOR_PANEL:
 					Children:
 						Label@THOR_PERF_LABEL:
 							X: 10
-							Width: PARENT_RIGHT
+							Width: PARENT_RIGHT - 20
 							Height: 20
 							Font: Regular
 							Text: Performa (resolusi render berlaku setelah game dibuka ulang)
@@ -97,9 +97,10 @@ Container@THOR_PANEL:
 						Label@THOR_PERF_DESC:
 							X: 10
 							Y: 62
-							Width: PARENT_RIGHT
+							Width: PARENT_RIGHT - 20
 							Height: 20
 							Font: Small
+							WordWrap: True
 							Text: 60 FPS = target 60 tanpa VSync. Hemat = maks 30 FPS, render lebih ringan.
 				Container@ROW_FPS:
 					Width: PARENT_RIGHT - 24
@@ -107,7 +108,7 @@ Container@THOR_PANEL:
 					Children:
 						Checkbox@THOR_SHOW_FPS:
 							X: 10
-							Width: PARENT_RIGHT
+							Width: PARENT_RIGHT - 20
 							Height: 28
 							Font: Regular
 							Text: Tampilkan FPS di pojok layar (debug)
@@ -117,13 +118,14 @@ Container@THOR_PANEL:
 					Children:
 						Checkbox@THOR_TOUCH_DEBUG:
 							X: 10
-							Width: PARENT_RIGHT
+							Width: PARENT_RIGHT - 20
 							Height: 28
 							Font: Regular
 							Text: Indikator debug sentuh di pojok layar
 				Label@THOR_HELP:
 					X: 10
-					Width: PARENT_RIGHT - 24
+					Width: PARENT_RIGHT - 44
 					Height: 90
 					Font: Small
+					WordWrap: True
 					Text: Kontrol sentuh - seret 1 jari: geser kamera. Ketuk: pilih/perintah. Tahan lama lalu seret: kotak seleksi. Cubit 2 jari: zoom. Ketuk 2 jari: klik kanan. Tombol Keluar di pojok kiri atas kembali ke lobby.

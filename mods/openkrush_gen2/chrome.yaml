@@ -431,3 +431,37 @@ logos:
 	Inherits: ^Logo
 	Regions:
 		logo: 0, 0, 512, 128
+
+# Koleksi dirujuk kode widget tapi belum terdefinisi; alias aman agar
+# DrawPanel/GetImage tidak melempar exception saat digambar.
+panel-black:
+	Inherits: dialog
+
+strategic:
+	Inherits: ^Glyphs
+	Regions:
+		progress: 0, 0, 0, 0
+
+scrollitem-disabled:
+	Inherits: scrollitem
+
+scrollitem-highlighted-hover:
+	Inherits: scrollitem-highlighted
+
+scrollitem-highlighted-pressed:
+	Inherits: scrollitem-highlighted
+
+scrollitem-highlighted-disabled:
+	Inherits: scrollitem-highlighted
+
+observer-scrollitem-disabled:
+	Inherits: observer-scrollitem
+
+observer-scrollitem-highlighted-hover:
+	Inherits: observer-scrollitem-highlighted
+
+observer-scrollitem-highlighted-pressed:
+	Inherits: observer-scrollitem-highlighted
+
+observer-scrollitem-highlighted-disabled:
+	Inherits: observer-scrollitem-highlighted

@@ -13,6 +13,7 @@
 
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.Widgets;
+using OpenRA.Mods.Common.Widgets.Logic;
 using OpenRA.Primitives;
 using OpenRA.Support;
 using OpenRA.Widgets;
@@ -33,6 +34,13 @@ public class ThorSettingsLogic : ChromeLogic
 		string panelID, string label)
 	{
 		registerPanel(panelID, label, _ => () => false, _ => () => { });
+
+		// ScrollPanel menata anaknya saat AddChild, sebelum Bounds dari yaml
+		// terhitung, jadi semua baris menumpuk di atas kalau layout tidak
+		// dihitung ulang sesudah panel dimuat (panel bawaan memanggil ini
+		// lewat SettingsUtils di logic masing-masing).
+		var scrollPanel = widget.Get<ScrollPanelWidget>("THOR_SCROLLPANEL");
+		SettingsUtils.AdjustSettingsScrollPanelLayout(scrollPanel);
 
 		Cycle(widget, "THOR_DISPLAY_MODE",
 			new[] { ("auto", "Otomatis"), ("hp", "HP (satu layar)"), ("console", "Console (dual-screen)") },
