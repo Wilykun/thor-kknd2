@@ -20,7 +20,7 @@ public static class ThorInput
 	static IntPtr pad, window;
 	static bool init;
 	static float cx = 960, cy = 540;
-	static long lastTicks, lastScan;
+	static long lastTicks, lastScan, padActiveTicks;
 	static readonly Dictionary<SDL.SDL_GameControllerButton, bool> held = new();
 	static bool l2, r2;
 	static readonly System.Collections.Concurrent.ConcurrentQueue<SDL.SDL_Keycode> keyQueue = new();
@@ -48,8 +48,12 @@ public static class ThorInput
 			Android.Util.Log.Info(GameMain.Tag, $"perf={appliedPerf} vsync={appliedPerf != "60"}");
 		}
 
-		// HP satu layar: jangan gambar kursor panah PC. Gamepad tetap dapat kursor.
-		OpenRA.Game.HideCursor = ThorGameSettings.HideTouchCursor && pad == IntPtr.Zero;
+		// HP satu layar: jangan gambar kursor panah PC sama sekali.
+		// Kursor hanya boleh tampil bila gamepad sungguhan baru saja dipakai
+		// (bukan sekadar terdeteksi — sensor/virtual joystick HP bisa
+		// terbaca sebagai gamepad dan memunculkan panah tiba-tiba).
+		OpenRA.Game.ThorForceHideCursor = ThorGameSettings.HideTouchCursor
+			&& Environment.TickCount64 - padActiveTicks > 4000;
 
 		// OpenRA renders on its own thread, so the GL context is not current here: find the (only) SDL window instead
 		if (window == IntPtr.Zero)
@@ -80,7 +84,8 @@ public static class ThorInput
 		{
 			pad = IntPtr.Zero;
 			for (var i = 0; i < SDL.SDL_NumJoysticks(); i++)
-				if (SDL.SDL_IsGameController(i) == SDL.SDL_bool.SDL_TRUE)
+				if (SDL.SDL_IsGameController(i) == SDL.SDL_bool.SDL_TRUE
+					&& !(SDL.SDL_JoystickNameForIndex(i)?.Contains("ccelerometer") ?? false))
 				{
 					pad = SDL.SDL_GameControllerOpen(i);
 					Android.Util.Log.Info(GameMain.Tag, $"input: controller {SDL.SDL_GameControllerName(pad)}");
@@ -116,6 +121,7 @@ public static class ThorInput
 		float lx = Axis(SDL.SDL_GameControllerAxis.SDL_CONTROLLER_AXIS_LEFTX), ly = Axis(SDL.SDL_GameControllerAxis.SDL_CONTROLLER_AXIS_LEFTY);
 		if (lx != 0 || ly != 0)
 		{
+			padActiveTicks = now;
 			var speed = 1500f * dt;
 			cx = Math.Clamp(cx + lx * Math.Abs(lx) * speed, 0, ww - 1);
 			cy = Math.Clamp(cy + ly * Math.Abs(ly) * speed, 0, wh - 1);
@@ -182,6 +188,7 @@ public static class ThorInput
 	static void Button(SDL.SDL_GameControllerButton b, Action<bool> onChange, bool sendUp = false)
 	{
 		var down = SDL.SDL_GameControllerGetButton(pad, b) != 0;
+		if (down) padActiveTicks = Environment.TickCount64;
 		held.TryGetValue(b, out var was);
 		if (down != was)
 		{

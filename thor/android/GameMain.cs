@@ -39,12 +39,15 @@ public static class GameMain
 			// "auto" memilih console hanya bila memang ada layar kedua (AYN Thor).
 			var dm = (Android.Hardware.Display.DisplayManager)app.GetSystemService(Android.Content.Context.DisplayService)!;
 			var displays = dm.GetDisplays() ?? Array.Empty<Android.Views.Display>();
-			var hasSecondDisplay = displays.Any(d => d.DisplayId != 0);
+			// Layar kedua sungguhan = kategori Presentation (seperti DeckHost).
+			// DisplayId != 0 saja salah: HP melaporkan display virtual, sehingga
+			// mode Otomatis masuk Console dan kursor panah PC muncul tiba-tiba.
+			var hasSecondDisplay = (dm.GetDisplays(Android.Hardware.Display.DisplayManager.DisplayCategoryPresentation)?.Length ?? 0) > 0;
 			var consoleMode = ThorSettings.DisplayMode == "console"
 				|| (ThorSettings.DisplayMode != "hp" && hasSecondDisplay);
 			OpenRA.Mods.OpenKrush.Thor.ThorDeckBridge.HideSidebar = consoleMode;
 			// HP satu layar: kursor panah PC disembunyikan (sentuh, bukan mouse).
-			OpenRA.Mods.OpenKrush.Thor.ThorGameSettings.HideTouchCursor = !consoleMode;
+			OpenRA.Mods.OpenKrush.Thor.ThorGameSettings.HideTouchCursor = !hasSecondDisplay; // HP satu layar: panah tidak boleh muncul, mode apa pun
 			OpenRA.Mods.OpenKrush.Thor.ThorGameSettings.DeckActive = consoleMode;
 			Log.Info(Tag, $"display mode={ThorSettings.DisplayMode} console={consoleMode} displays={displays.Length}");
 

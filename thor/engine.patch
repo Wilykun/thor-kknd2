@@ -626,3 +626,88 @@ diff --git a/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyUtils.cs b/OpenRA.Mods.
  				item.Get<LabelWidget>("LABEL").GetText = () => o.Title;
  				return item;
  			};
+diff --git a/OpenRA.Game/Game.cs b/OpenRA.Game/Game.cs
+--- a/OpenRA.Game/Game.cs
++++ b/OpenRA.Game/Game.cs
+@@ -675,6 +675,11 @@
+ 		public static volatile string ThorDragMode = "pan";
+ 		public static volatile float ThorPanSensitivity = 1f;
+ 		public static volatile bool ThorShowTouchDebug;
++
++		/// Thor: HP satu layar tanpa mouse/gamepad aktif — kursor panah
++		/// tidak boleh digambar sama sekali, apa pun yang menyet HideCursor
++		/// (mis. GameSaveLoadingLogic.Dispose menyetnya false lagi).
++		public static volatile bool ThorForceHideCursor;
+ 		public static volatile string ThorTouchDebugText = "";
+ 
+ 		/// Thor: host Android mencatat aksi terakhir ke crash.log (breadcrumb)
+@@ -750,7 +755,7 @@
+ 
+ 					if (ModData != null && ModData.CursorProvider != null)
+ 					{
+-						if (HideCursor)
++						if (HideCursor || ThorForceHideCursor)
+ 							Cursor.SetCursor(null);
+ 						else
+ 						{
+diff --git a/OpenRA.Platforms.Default/Sdl2Input.cs b/OpenRA.Platforms.Default/Sdl2Input.cs
+--- a/OpenRA.Platforms.Default/Sdl2Input.cs
++++ b/OpenRA.Platforms.Default/Sdl2Input.cs
+@@ -116,10 +116,12 @@
+ 					touchStartY = touchLastY = y;
+ 					SendMouse(device, handler, MouseInputEvent.Move, MouseButton.None, x, y, mods);
+ 				}
+-				else if (fingers.Count == 2)
+-				{
++				else if (fingers.Count == 2 && touchState != TouchState.WaitRelease)
++				{
++					// Jari kedua membatalkan kotak seleksi yang belum selesai
++					// (pola RTS sentuh Generals/OpenRA Android), bukan meng-commit-nya.
+ 					if (touchState == TouchState.Select)
+-						SendMouse(device, handler, MouseInputEvent.Up, MouseButton.Left, touchLastX, touchLastY, mods);
++						SendMouse(device, handler, MouseInputEvent.Up, MouseButton.Left, touchStartX, touchStartY, mods);
+ 
+ 					var pts = new List<(float X, float Y)>(fingers.Values);
+ 					touchState = TouchState.Gesture;
+@@ -139,7 +141,7 @@
+ 					return;
+ 
+ 				fingers[id] = (x, y);
+-				if (touchState == TouchState.Gesture && fingers.Count >= 2)
++				if (touchState == TouchState.Gesture && fingers.Count >= 2 && Game.ThorInRegularWorld)
+ 				{
+ 					var pts = new List<(float X, float Y)>(fingers.Values);
+ 					var mx = (pts[0].X + pts[1].X) / 2;
+@@ -158,13 +160,17 @@
+ 					if (touchState == TouchState.PendingTap)
+ 					{
+ 						var moved = Distance((x, y), (touchStartX, touchStartY));
+-						if (moved > 24)
++						touchLastX = x;
++						touchLastY = y;
++						// Slop ketuk 40px permukaan: jari HP bergeser sedikit saat
++						// mengetuk tombol mode; 24px membuat ketukan jadi seret
++						// dan klik pemilihan mode hilang.
++						if (moved > 40)
+ 						{
+ 							if (Game.ThorInRegularWorld && Game.ThorDragMode == "pan")
+-							{
++								// Mulai pan dari titik sekarang: tanpa delta awal
++								// supaya kamera tidak melompat sejauh slop ketuk.
+ 								touchState = TouchState.Pan;
+-								Game.ThorPanCamera(touchLastX - x, touchLastY - y);
+-							}
+ 							else
+ 							{
+ 								touchState = TouchState.Select;
+@@ -215,7 +221,9 @@
+ 				var quick = e.tfinger.timestamp - touchStartTime < 350;
+ 				var still = Math.Abs(touchLastX - gestureStartX) + Math.Abs(touchLastY - gestureStartY) < 48;
+ 				var noPinch = gestureStartDist <= 1 || Math.Abs(gestureDist / gestureStartDist - 1) < 0.15f;
+-				if (quick && still && noPinch)
++				// Ketuk 2 jari = klik kanan hanya saat main; di menu/lobby
++				// itu menutup dropdown yang sedang dipilih.
++				if (quick && still && noPinch && Game.ThorInRegularWorld)
+ 				{
+ 					SendMouse(device, handler, MouseInputEvent.Move, MouseButton.None, touchLastX, touchLastY, mods);
+ 					SendMouse(device, handler, MouseInputEvent.Down, MouseButton.Right, touchLastX, touchLastY, mods);

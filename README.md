@@ -126,6 +126,23 @@ Mode ini memakai spectator dan bot bawaan engine OpenRA, jadi tidak perlu file t
 Sebagai penonton seluruh map terlihat (fog dimatikan) dan zoom-out dibuka; seret 1 jari untuk
 mengikuti pertempuran.
 
+## Perbaikan v0.2.9
+
+- **Kursor panah PC tidak muncul lagi di HP satu layar.** Penyebabnya: deteksi layar
+  kedua menganggap display virtual HP sebagai layar kedua, sehingga mode Otomatis masuk
+  Console dan kursor tidak disembunyikan. Sekarang layar kedua harus kategori
+  Presentation sungguhan, dan di HP satu layar kursor dipaksa mati di engine — hanya
+  tampil bila gamepad sungguhan baru saja dipakai.
+- **Pemilihan mode sebelum main satu tangan:** ketuk = klik (toleransi geser jari
+  diperbesar supaya ketukan tombol mode tidak hilang), seret daftar map/pemain =
+  scroll, dropdown buka/pilih/tutup aman. Ketuk 2 jari tidak lagi jadi klik kanan di
+  menu/lobby (sebelumnya bisa menutup dropdown yang sedang dipilih).
+- **Saat main dua tangan:** seret 1 jari = geser kamera (tanpa lompat di awal),
+  tahan lama lalu seret = kotak seleksi, jari kedua membatalkan kotak seleksi dan
+  mulai cubit 2 jari = zoom + geser, ketuk 2 jari = klik kanan / batal pilih.
+  Pola ini mengikuti port RTS sentuh di GitHub (OpenRA Android tarek369,
+  Generals-Android): ketuk klik kiri, seret kotak seleksi, dua jari pan/cubit zoom.
+
 ## Perbaikan v0.2.8
 
 - Crash dropdown slot lobby: panel dropdown kini ditutup dulu dan perintah slot dijalankan
