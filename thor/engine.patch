@@ -24,7 +24,7 @@ diff --git a/OpenRA.Game/Game.cs b/OpenRA.Game/Game.cs
  
  #else
  					// NOTE: This is currently the only use of System.Reflection in this file, so would give an unused using error if we import it above
-@@ -663,8 +666,44 @@
+@@ -663,8 +666,48 @@
  			takeScreenshot = true;
  		}
  
@@ -38,6 +38,10 @@ diff --git a/OpenRA.Game/Game.cs b/OpenRA.Game/Game.cs
 +		public static volatile float ThorPanSensitivity = 1f;
 +		public static volatile bool ThorShowTouchDebug;
 +		public static volatile string ThorTouchDebugText = "";
++
++		/// Thor: host Android mencatat aksi terakhir ke crash.log (breadcrumb)
++		/// sebelum perintah berisiko dijalankan, supaya crash native pun berjejak.
++		public static Action<string> ThorBreadcrumb;
 +
 +		/// Thor: true hanya di pertandingan sungguhan (bukan shellmap menu).
 +		public static bool ThorInRegularWorld =>
@@ -71,6 +75,7 @@ diff --git a/OpenRA.Game/Game.cs b/OpenRA.Game/Game.cs
  				++RenderFrame;
 diff --git a/OpenRA.Game/ObjectCreator.cs b/OpenRA.Game/ObjectCreator.cs
 index d454773..8cafb28 100644
+diff --git a/OpenRA.Game/ObjectCreator.cs b/OpenRA.Game/ObjectCreator.cs
 --- a/OpenRA.Game/ObjectCreator.cs
 +++ b/OpenRA.Game/ObjectCreator.cs
 @@ -38,6 +38,14 @@ public ObjectCreator(Manifest manifest, InstalledMods mods)
@@ -113,6 +118,7 @@ index d454773..8cafb28 100644
  			// .NET doesn't provide any way of querying the metadata of an assembly without either:
 diff --git a/glsl/combined.frag b/glsl/combined.frag
 index dc34826..89bedae 100644
+diff --git a/glsl/combined.frag b/glsl/combined.frag
 --- a/glsl/combined.frag
 +++ b/glsl/combined.frag
 @@ -1,6 +1,6 @@
@@ -125,6 +131,7 @@ index dc34826..89bedae 100644
  uniform sampler2D Texture0;
 diff --git a/glsl/model.frag b/glsl/model.frag
 index 33bcfb5..85b6906 100644
+diff --git a/glsl/model.frag b/glsl/model.frag
 --- a/glsl/model.frag
 +++ b/glsl/model.frag
 @@ -1,6 +1,6 @@
@@ -135,6 +142,7 @@ index 33bcfb5..85b6906 100644
  #endif
  
  uniform sampler2D Palette, DiffuseTexture;
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/MainMenuLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/MainMenuLogic.cs
 --- a/OpenRA.Mods.Common/Widgets/Logic/MainMenuLogic.cs
 +++ b/OpenRA.Mods.Common/Widgets/Logic/MainMenuLogic.cs
 @@ -114,9 +114,17 @@
@@ -192,13 +200,15 @@ index 33bcfb5..85b6906 100644
  			});
  		}
  
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyLogic.cs
 --- a/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyLogic.cs
 +++ b/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyLogic.cs
-@@ -63,6 +63,7 @@
+@@ -63,6 +63,8 @@
  
  		bool chatEnabled;
  		bool addBotOnMapLoad;
 +		readonly bool aiVsAi;
++		bool aiVsAiFilled;
  		bool disableTeamChat;
  		bool insufficientPlayerSpawns;
  		bool teamChat;
@@ -229,7 +239,7 @@ index 33bcfb5..85b6906 100644
  
  			// TODO: This needs to be reworked to support per-map tech levels, bots, etc.
  			modRules = modData.DefaultRules;
-@@ -594,11 +597,30 @@
+@@ -594,11 +597,31 @@
  
  				if (addBotOnMapLoad)
  				{
@@ -238,8 +248,9 @@ index 33bcfb5..85b6906 100644
  					var botController = orderManager.LobbyInfo.Clients.FirstOrDefault(c => c.IsAdmin);
 -					if (slot != null && bot != null)
 -						orderManager.IssueOrder(Order.Command($"slot_bot {slot} {botController.Index} {bot}"));
-+					if (aiVsAi && botController != null)
++					if (aiVsAi && !aiVsAiFilled && botController != null)
 +					{
++						aiVsAiFilled = true;
 +						// Thor AI vs AI: the local player only spectates, every bot slot gets a bot.
 +						// "spectate" must come first: slot_bot rejects a slot held by a human.
 +						var bots = map.PlayerActorInfo.TraitInfos<IBotInfo>().Select(t => t.Type).ToList();
@@ -264,6 +275,7 @@ index 33bcfb5..85b6906 100644
  
  					addBotOnMapLoad = false;
  				}
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/MultiplayerLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/MultiplayerLogic.cs
 --- a/OpenRA.Mods.Common/Widgets/Logic/MultiplayerLogic.cs
 +++ b/OpenRA.Mods.Common/Widgets/Logic/MultiplayerLogic.cs
 @@ -103,7 +103,8 @@
@@ -505,9 +517,10 @@ diff --git a/OpenRA.Platforms.Default/Sdl2Input.cs b/OpenRA.Platforms.Default/Sd
  					case SDL.SDL_EventType.SDL_QUIT:
  						// On macOS, we'd like to restrict Cmd + Q from suddenly exiting the game.
  						if (Platform.CurrentPlatform != PlatformType.OSX || !mods.HasModifier(Modifiers.Meta))
+diff --git a/OpenRA.Mods.Common/Widgets/DropDownButtonWidget.cs b/OpenRA.Mods.Common/Widgets/DropDownButtonWidget.cs
 --- a/OpenRA.Mods.Common/Widgets/DropDownButtonWidget.cs
 +++ b/OpenRA.Mods.Common/Widgets/DropDownButtonWidget.cs
-@@ -92,13 +92,33 @@
+@@ -92,13 +92,38 @@
  			if (panel == null)
  				return;
  
@@ -530,14 +543,19 @@ diff --git a/OpenRA.Platforms.Default/Sdl2Input.cs b/OpenRA.Platforms.Default/Sd
  			Ui.ResetTooltips();
  		}
  
-+		// Thor (Android): klik item dropdown tidak boleh membunuh game;
-+		// error handler (mis. perintah slot lobby) dicatat saja.
++		// Thor (Android): tutup panel DULU, jalankan perintah item di frame
++		// berikutnya. Perintah slot lobby memicu sync dari server lokal yang
++		// membangun ulang baris lobby (widget dropdown ini ikut terbuang);
++		// menjalankannya selagi panel masih terbuka = reentrancy yang di HP
++		// berakhir crash native (try/catch tidak menolong crash native).
 +		void SafeItemClick(Action onClick)
 +		{
-+			try { onClick(); }
-+			catch (Exception e) { Log.Write("debug", $"Thor dropdown item: {e}"); }
-+
 +			RemovePanel();
++			Game.RunAfterTick(() =>
++			{
++				try { onClick(); }
++				catch (Exception e) { Log.Write("debug", $"Thor dropdown item: {e}"); }
++			});
 +		}
 +
  		public void AttachPanel(Widget p) { AttachPanel(p, null); }
@@ -574,3 +592,37 @@ diff --git a/OpenRA.Platforms.Default/Sdl2Input.cs b/OpenRA.Platforms.Default/Sd
  
  			return true;
  		}
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyUtils.cs b/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyUtils.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyUtils.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyUtils.cs
+@@ -71,9 +71,11 @@
+ 			var bots = new List<SlotDropDownOption>();
+ 			if (slot.AllowBots)
+ 			{
++				var botController = orderManager.LobbyInfo.Clients.FirstOrDefault(c => c.IsAdmin);
+ 				foreach (var b in map.PlayerActorInfo.TraitInfos<IBotInfo>())
+ 				{
+-					var botController = orderManager.LobbyInfo.Clients.FirstOrDefault(c => c.IsAdmin);
++					if (botController == null)
++						break;
+ 
+ 					bots.Add(new SlotDropDownOption(b.Name,
+ 						$"slot_bot {slot.PlayerReference} {botController.Index} {b.Type}",
+@@ -87,7 +89,16 @@
+ 			{
+ 				var item = ScrollItemWidget.Setup(itemTemplate,
+ 					o.Selected,
+-					() => orderManager.IssueOrder(Order.Command(o.Order)));
++					() =>
++					{
++						// Thor: memilih yang sudah terpilih (mis. slot yang sudah
++						// Computer) = no-op aman, jangan kirim perintah slot lagi.
++						if (o.Selected())
++							return;
++
++						Game.ThorBreadcrumb?.Invoke($"slot dropdown: {o.Order}");
++						orderManager.IssueOrder(Order.Command(o.Order));
++					});
+ 				item.Get<LabelWidget>("LABEL").GetText = () => o.Title;
+ 				return item;
+ 			};

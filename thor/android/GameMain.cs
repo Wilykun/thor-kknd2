@@ -30,6 +30,8 @@ public static class GameMain
 			}
 			MapNativeLibraries();
 			Environment.SetEnvironmentVariable("OPENRA_BUNDLED_ASSEMBLIES", "1");
+			ThorCrashLog.Init(app);
+			OpenRA.Game.ThorBreadcrumb = ThorCrashLog.Breadcrumb;
 			ThorSettings.Load(app);
 
 			// Mode tampilan: "console" (dual-screen) memakai deck layar bawah dan menyembunyikan

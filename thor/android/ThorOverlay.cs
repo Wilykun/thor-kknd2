@@ -72,6 +72,19 @@ public static class ThorOverlay
 		activity.AddContentView(bar, new ViewGroup.LayoutParams(
 			ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent));
 
+		// Ringkasan crash/aksi terakhir sesi sebelumnya (bukti buat video).
+		if (ThorCrashLog.LastSummary != null)
+		{
+			var crash = new TextView(activity) { Text = "Terakhir: " + ThorCrashLog.LastSummary, TextSize = 11 };
+			crash.SetTextColor(new Color(Ui.Red));
+			crash.SetPadding(Dp(8), Dp(3), Dp(8), Dp(3));
+			crash.Background = Round(Ui.Alpha(Ui.Panel, 0.72f), Ui.Alpha(Ui.Line2, 0.9f), Dp(8));
+			var crashParams = new FrameLayout.LayoutParams(
+				ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent)
+			{ LeftMargin = Dp(10), TopMargin = Dp(64) };
+			activity.AddContentView(crash, crashParams);
+		}
+
 		// Konfirmasi keluar: panel kecil di tengah, hanya ada saat ditampilkan
 		// (ditambah/dihapus dari hierarchy, tidak pernah menutupi layar diam-diam).
 		FrameLayout? confirmHost = null;

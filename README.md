@@ -126,6 +126,16 @@ Mode ini memakai spectator dan bot bawaan engine OpenRA, jadi tidak perlu file t
 Sebagai penonton seluruh map terlihat (fog dimatikan) dan zoom-out dibuka; seret 1 jari untuk
 mengikuti pertempuran.
 
+## Perbaikan v0.2.8
+
+- Crash dropdown slot lobby: panel dropdown kini ditutup dulu dan perintah slot dijalankan
+  di frame berikutnya (sync server lokal membangun ulang baris lobby; menjalankannya selagi
+  panel terbuka adalah reentrancy yang berakhir crash native di HP). Memilih slot yang
+  sudah Computer sekarang no-op aman, dan pengisian bot AI vs AI hanya sekali.
+- Pencatat crash: aksi terakhir (mis. perintah slot) dan error tak tertangani ditulis ke
+  `Android/data/de.harmssi.thorkknd2/files/crash.log`; ringkasan terakhir tampil kecil di
+  pojok layar saat aplikasi dibuka lagi.
+
 ## Perbaikan v0.2.7
 
 - Tab **Settings HP/Android** tidak lagi berdesakan: layout ScrollPanel kini dihitung ulang
