@@ -32,6 +32,12 @@ public static class ThorSettings
 		set => ThorGameSettings.ShowFps = value;
 	}
 
+	public static bool ShowTouchDebug
+	{
+		get => ThorGameSettings.ShowTouchDebug;
+		set => ThorGameSettings.ShowTouchDebug = value;
+	}
+
 	public static string UiSize
 	{
 		get => ThorGameSettings.UiSize;
@@ -55,6 +61,17 @@ public static class ThorSettings
 		ThorGameSettings.ShowFps = prefs.GetBoolean("showFps", false);
 		ThorGameSettings.UiSize = prefs.GetString("uiSize", "auto") ?? "auto";
 		ThorGameSettings.PerfMode = prefs.GetString("perfMode", "auto") ?? "auto";
+		ThorGameSettings.ShowTouchDebug = prefs.GetBoolean("showTouchDebug", false);
+
+		// Migrasi sekali (v0.2.6): mode seret tersimpan "Kotak seleksi" dari
+		// versi lama dikembalikan ke default aman "Geser kamera". Pengguna
+		// tetap bisa memilih Kotak seleksi lagi di Settings game.
+		if (!prefs.GetBoolean("dragMigratedV26", false))
+		{
+			if (ThorGameSettings.DragMode == "select")
+				ThorGameSettings.DragMode = "pan";
+			prefs.Edit()!.PutBoolean("dragMigratedV26", true)!.Apply();
+		}
 
 		// Perubahan dari Settings di dalam game ikut tersimpan.
 		ThorGameSettings.Changed = Save;
@@ -69,6 +86,7 @@ public static class ThorSettings
 			.PutBoolean("showFps", ThorGameSettings.ShowFps)!
 			.PutString("uiSize", ThorGameSettings.UiSize)!
 			.PutString("perfMode", ThorGameSettings.PerfMode)!
+			.PutBoolean("showTouchDebug", ThorGameSettings.ShowTouchDebug)!
 			.Apply();
 	}
 }

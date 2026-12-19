@@ -63,8 +63,9 @@ public static class GameMain
 			// 600px (lobby/pengaturan/pilihan map). Console dual-screen tetap skala lama.
 			var density = app.Resources!.DisplayMetrics!.Density;
 
-			// Mode performa: render di bawah resolusi asli lalu di-upscale,
-			// beban GPU turun banyak di HP (lihat ThorGameSettings.RenderScale).
+			// Mode performa: Otomatis/60 FPS render resolusi asli supaya
+			// koordinat sentuh = piksel fisik dan klik menu pasti kena;
+			// hanya Hemat render 0,67x (lihat ThorGameSettings.RenderScale).
 			var renderScale = consoleMode ? 1f : OpenRA.Mods.OpenKrush.Thor.ThorGameSettings.RenderScale;
 			var renderW = Math.Max(960, (int)(screenW * renderScale));
 			var renderH = Math.Max(540, (int)(screenH * renderScale));
@@ -72,7 +73,7 @@ public static class GameMain
 			Log.Info(Tag, $"ui size={ThorSettings.UiSize} density={density} scale={uiScale:0.00} effective={renderW / uiScale:0}x{renderH / uiScale:0} perf={ThorSettings.PerfMode} render={renderW}x{renderH}");
 
 			ThorInput.Install();
-			SDL2.SDL.SDL_SetHint(SDL2.SDL.SDL_HINT_TOUCH_MOUSE_EVENTS, "0"); // touch is translated in ThorInput
+			SDL2.SDL.SDL_SetHint(SDL2.SDL.SDL_HINT_TOUCH_MOUSE_EVENTS, "0"); // sentuh diterjemahkan engine asli (Sdl2Input.HandleFinger)
 
 			var args = new List<string>
 			{

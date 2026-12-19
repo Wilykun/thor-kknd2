@@ -75,6 +75,14 @@ public class ThorSettingsLogic : ChromeLogic
 				ThorGameSettings.ApplyPerfToEngine();
 			});
 
+		var touchDebug = widget.Get<CheckboxWidget>("THOR_TOUCH_DEBUG");
+		touchDebug.IsChecked = () => ThorGameSettings.ShowTouchDebug;
+		touchDebug.OnClick = () =>
+		{
+			ThorGameSettings.ShowTouchDebug = !ThorGameSettings.ShowTouchDebug;
+			ThorGameSettings.NotifyChanged();
+		};
+
 		var fps = widget.Get<CheckboxWidget>("THOR_SHOW_FPS");
 		fps.IsChecked = () => ThorGameSettings.ShowFps;
 		fps.OnClick = () =>

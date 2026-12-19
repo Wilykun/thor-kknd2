@@ -28,10 +28,25 @@ public static class ThorGameSettings
 
 	/// Mode seret 1 jari: "pan" (geser kamera, default) atau "select"
 	/// (kotak seleksi). Berlaku realtime.
-	public static volatile string DragMode = "pan";
+	public static string DragMode
+	{
+		get => Game.ThorDragMode;
+		set => Game.ThorDragMode = value;
+	}
 
 	/// Sensitivitas geser kamera sentuh (0,5-2,5). Berlaku realtime.
-	public static volatile float PanSensitivity = 1f;
+	public static float PanSensitivity
+	{
+		get => Game.ThorPanSensitivity;
+		set => Game.ThorPanSensitivity = value;
+	}
+
+	/// Indikator debug sentuh (koordinat ketukan terakhir). Default mati.
+	public static bool ShowTouchDebug
+	{
+		get => Game.ThorShowTouchDebug;
+		set => Game.ThorShowTouchDebug = value;
+	}
 
 	/// FPS kecil di pojok layar (debug). Default mati, berlaku realtime.
 	public static volatile bool ShowFps;
@@ -80,14 +95,11 @@ public static class ThorGameSettings
 	/// Skala resolusi render per mode performa (dikalikan ukuran layar asli).
 	/// Render di bawah resolusi asli lalu di-upscale SDL: beban GPU turun
 	/// banyak di HP, gambar sedikit lebih lembut.
-	public static float RenderScale => PerfMode switch
-	{
-		// 0,8x terbukti terlalu berat di HP Wily (FPS menu mentok 21-22
-		// karena render shellmap + vsync). 60 FPS render separuh resolusi.
-		"60" => 0.5f,
-		"hemat" => 0.5f,
-		_ => 0.67f,
-	};
+	// Render resolusi asli untuk Otomatis/60 FPS: koordinat sentuh = piksel
+	// fisik, klik pasti kena. Render di bawah resolusi asli (v0.2.4/0.2.5)
+	// membuat pemetaan sentuh rapuh dan menu tidak bisa diklik di HP Wily.
+	// Hanya Hemat yang render lebih ringan (0,67x).
+	public static float RenderScale => PerfMode == "hemat" ? 0.67f : 1f;
 
 	/// Terapkan batas FPS + vsync mode performa ke pengaturan engine.
 	/// Tanpa ini render terikat tick logika 40ms (maks ~25 FPS).

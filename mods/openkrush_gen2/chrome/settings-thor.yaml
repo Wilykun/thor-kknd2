@@ -100,7 +100,7 @@ Container@THOR_PANEL:
 							Width: PARENT_RIGHT
 							Height: 20
 							Font: Small
-							Text: 60 FPS = target 60, render lebih ringan. Hemat = maks 30 FPS, paling ringan.
+							Text: 60 FPS = target 60 tanpa VSync. Hemat = maks 30 FPS, render lebih ringan.
 				Container@ROW_FPS:
 					Width: PARENT_RIGHT - 24
 					Height: 34
@@ -111,9 +111,19 @@ Container@THOR_PANEL:
 							Height: 28
 							Font: Regular
 							Text: Tampilkan FPS di pojok layar (debug)
+				Container@ROW_TOUCH_DEBUG:
+					Width: PARENT_RIGHT - 24
+					Height: 34
+					Children:
+						Checkbox@THOR_TOUCH_DEBUG:
+							X: 10
+							Width: PARENT_RIGHT
+							Height: 28
+							Font: Regular
+							Text: Indikator debug sentuh di pojok layar
 				Label@THOR_HELP:
 					X: 10
 					Width: PARENT_RIGHT - 24
 					Height: 90
 					Font: Small
-					Text: Kontrol sentuh - seret 1 jari: geser kamera. Ketuk: pilih/perintah. Cubit 2 jari: zoom. Ketuk 2 jari: klik kanan. Tombol Keluar di pojok kiri atas kembali ke lobby.
+					Text: Kontrol sentuh - seret 1 jari: geser kamera. Ketuk: pilih/perintah. Tahan lama lalu seret: kotak seleksi. Cubit 2 jari: zoom. Ketuk 2 jari: klik kanan. Tombol Keluar di pojok kiri atas kembali ke lobby.

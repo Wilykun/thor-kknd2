@@ -126,17 +126,18 @@ Mode ini memakai spectator dan bot bawaan engine OpenRA, jadi tidak perlu file t
 Sebagai penonton seluruh map terlihat (fog dimatikan) dan zoom-out dibuka; seret 1 jari untuk
 mengikuti pertempuran.
 
-## HP satu layar, pengaturan, performa, dan FPS debug (v0.2.5)
+## HP satu layar, pengaturan, performa, dan FPS debug (v0.2.6)
 
-v0.2.5 memperbaiki menu utama yang tidak bisa diklik di v0.2.4: koordinat sentuh sekarang
-dipetakan ke permukaan render engine (bukan ukuran layar fisik), jadi ketukan akurat di semua
-mode Performa dan ukuran UI. Mode 60 FPS juga mematikan VSync dan render separuh resolusi
-supaya FPS tidak mentok di ±21-22.
+v0.2.6 memindahkan input sentuh ke kode asli engine: event jari SDL diterjemahkan langsung
+di `Sdl2Input` (jalur input bawaan OpenRA), bukan lagi polling + event mouse sintetis dari
+lapisan Android. Overlay Android kini tipis saja (tombol Keluar + teks FPS/debug di pojok,
+tidak menutupi layar), pengaturan utama hanya di **Settings di dalam game, tab HP/Android**.
+Render Otomatis/60 FPS memakai resolusi asli supaya koordinat sentuh = piksel fisik dan klik
+menu pasti kena; hanya Hemat yang render lebih ringan (0,67x). Ada indikator debug sentuh
+(koordinat ketukan terakhir di pojok, default mati) di tab HP/Android.
 
 APK ini juga jalan di HP Android biasa (satu layar, arm64), bukan cuma AYN Thor dual-screen.
-Pengaturan di bawah ini ada di **Settings di dalam game, tab HP/Android**, dan juga di tombol
-**⚙** pojok kiri atas layar game — keduanya satu sumber pengaturan yang sama. Tombol **?**
-membuka bantuan kontrol sentuh:
+Pengaturan di bawah ini ada di **Settings di dalam game, tab HP/Android**:
 
 - **Mode tampilan: Otomatis / HP / Console.** Otomatis memakai deck layar bawah hanya bila ada
   layar kedua. **HP** = satu layar, menu bangun tampil di sidebar kanan bawaan game.
@@ -151,11 +152,11 @@ membuka bantuan kontrol sentuh:
   lalu menskala UI agar tombol cukup besar disentuh dan teks terbaca, tanpa memotong panel.
   Tombol menu utama juga diperbesar. Dari Settings game perubahan ukuran UI langsung terasa;
   dari tombol ⚙ berlaku setelah game dibuka ulang.
-- **Performa: Otomatis / 60 FPS / Hemat.** Render tidak lagi terikat tick logika 40ms
-  (dulu maks ±25 FPS); target 60 FPS dengan resolusi render lebih ringan lalu di-upscale,
-  Hemat maks 30 FPS dan paling ringan. Resolusi render berlaku setelah game dibuka ulang.
-  60 FPS stabil tetap tergantung HP dan jumlah unit.
-- **Debug: FPS nyala/mati** — teks FPS kecil di pojok kiri atas, default mati, bisa diubah realtime.
+- **Performa: Otomatis / 60 FPS / Hemat.** Render tidak terikat tick logika 40ms;
+  60 FPS mematikan VSync dengan cap 60 dan render resolusi asli, Hemat maks 30 FPS dengan
+  render 0,67x (berlaku setelah game dibuka ulang). 60 FPS stabil tetap tergantung HP dan
+  jumlah unit; menu shellmap di HP kelas menengah bisa tetap di kisaran 25-30 FPS.
+- **Debug: FPS + indikator sentuh nyala/mati** — teks kecil di pojok kiri atas, default mati.
 - **Tombol Keluar** di pojok kiri atas muncul saat pertandingan berjalan (solo maupun AI vs AI);
   ketuk untuk kembali ke lobby/menu utama, ada konfirmasi dulu biar tidak kepencet.
 

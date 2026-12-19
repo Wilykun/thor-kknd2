@@ -1,8 +1,7 @@
 diff --git a/OpenRA.Game/Game.cs b/OpenRA.Game/Game.cs
-index 3baf1f5..b0114de 100644
 --- a/OpenRA.Game/Game.cs
 +++ b/OpenRA.Game/Game.cs
-@@ -222,7 +222,7 @@ internal static void StartGame(string mapUID, WorldType type)
+@@ -222,7 +222,7 @@
  			// - We can remove any fragmentation in the LOH caused by temporary loading garbage.
  			// - A loading screen is visible, so a delay won't matter to the user.
  			//   Much better to clean up now then to drop frames during gameplay for GC pauses.
@@ -11,7 +10,7 @@ index 3baf1f5..b0114de 100644
  			GC.Collect();
  		}
  
-@@ -366,8 +366,11 @@ static void Initialize(Arguments args)
+@@ -366,8 +366,11 @@
  					var rendererPath = Path.Combine(Platform.BinDir, "OpenRA.Platforms." + p + ".dll");
  
  #if NET5_0_OR_GREATER
@@ -25,12 +24,43 @@ index 3baf1f5..b0114de 100644
  
  #else
  					// NOTE: This is currently the only use of System.Reflection in this file, so would give an unused using error if we import it above
-@@ -663,8 +666,13 @@ public static void TakeScreenshot()
+@@ -663,8 +666,44 @@
  			takeScreenshot = true;
  		}
  
 +		/// <summary>Thor (Android): called once per rendered frame on the game thread, also in menus (controller input).</summary>
 +		public static Action FrameHook;
++
++		// Thor (Android): pengaturan sentuh hidup di engine asli (bukan lapisan
++		// Android terpisah) supaya Sdl2Input bisa menerjemahkan event jari SDL
++		// langsung di jalur input bawaan. Mod/host hanya menulis nilai ini.
++		public static volatile string ThorDragMode = "pan";
++		public static volatile float ThorPanSensitivity = 1f;
++		public static volatile bool ThorShowTouchDebug;
++		public static volatile string ThorTouchDebugText = "";
++
++		/// Thor: true hanya di pertandingan sungguhan (bukan shellmap menu).
++		public static bool ThorInRegularWorld =>
++			worldRenderer != null && worldRenderer.World.Type == WorldType.Regular;
++
++		/// Thor: geser kamera dari seret sentuh (delta piksel permukaan render).
++		public static void ThorPanCamera(float dx, float dy)
++		{
++			if (!ThorInRegularWorld)
++				return;
++
++			// Scroll() membagi delta dengan Zoom dan tampilan diskala UIScale,
++			// jadi kalikan UIScale agar map mengikuti jari 1:1 di layar.
++			var scale = ThorPanSensitivity * Settings.Graphics.UIScale;
++			worldRenderer.Viewport.Scroll(new float2(dx * scale, dy * scale), false);
++		}
++
++		/// Thor: zoom cubit 2 jari di titik logis tertentu.
++		public static void ThorZoomCamera(float logDelta, int2 pos)
++		{
++			if (ThorInRegularWorld)
++				worldRenderer.Viewport.AdjustZoom(logDelta, pos);
++		}
 +
  		static void RenderTick()
  		{
@@ -260,3 +290,218 @@ diff --git a/OpenRA.Mods.Common/Widgets/Logic/Ingame/ObserverShroudSelectorLogic
  			disableShroud = new CameraOption(this, world, modData.Translation.GetString(CameraOptionDisableShroud), null);
  			if (!limitViews)
  				groups.Add(modData.Translation.GetString(CameraOptionOther), new List<CameraOption>() { combined, disableShroud });
+diff --git a/OpenRA.Platforms.Default/Sdl2Input.cs b/OpenRA.Platforms.Default/Sdl2Input.cs
+--- a/OpenRA.Platforms.Default/Sdl2Input.cs
++++ b/OpenRA.Platforms.Default/Sdl2Input.cs
+@@ -10,6 +10,7 @@
+ #endregion
+ 
+ using System;
++using System.Collections.Generic;
+ using System.Runtime.InteropServices;
+ using System.Text;
+ using SDL2;
+@@ -61,16 +62,203 @@
+ 			return new int2(x, y);
+ 		}
+ 
++		// Thor (Android): sentuh diterjemahkan di jalur input asli engine dari
++		// event jari SDL (bukan polling + event mouse sintetis dari lapisan
++		// Android). Ketuk = klik kiri, seret 1 jari di game = geser kamera
++		// (mode pan) atau kotak seleksi (mode select / tahan lama), di menu
++		// seret = klik kiri tahan, cubit 2 jari = zoom + geser, ketuk 2 jari
++		// = klik kanan. Koordinat jari SDL ternormalisasi 0-1 terhadap jendela;
++		// dikalikan SurfaceSize lalu EventPosition mengubahnya ke logis UI.
++		enum TouchState { Idle, PendingTap, Pan, Select, Gesture, WaitRelease }
++
++		readonly Dictionary<long, (float X, float Y)> fingers = new Dictionary<long, (float, float)>();
++		TouchState touchState;
++		float touchStartX, touchStartY, touchLastX, touchLastY;
++		uint touchStartTime;
++		float gestureStartX, gestureStartY, gestureDist, gestureStartDist;
++
++		void TouchDebug(Sdl2PlatformWindow device, string what, float sx, float sy)
++		{
++			if (!Game.ThorShowTouchDebug)
++				return;
++
++			var logical = EventPosition(device, (int)sx, (int)sy);
++			Game.ThorTouchDebugText =
++				$"sentuh {what} permukaan {(int)sx},{(int)sy} logis {logical.X},{logical.Y} state {touchState} jari {fingers.Count}";
++		}
++
++		void SendMouse(Sdl2PlatformWindow device, IInputHandler handler, MouseInputEvent ev,
++			MouseButton button, float sx, float sy, Modifiers mods)
++		{
++			var pos = EventPosition(device, (int)sx, (int)sy);
++			var sdlButton = (byte)(button == MouseButton.Right ? SDL.SDL_BUTTON_RIGHT : SDL.SDL_BUTTON_LEFT);
++			var taps = ev == MouseInputEvent.Down
++				? MultiTapDetection.DetectFromMouse(sdlButton, pos)
++				: ev == MouseInputEvent.Up ? MultiTapDetection.InfoFromMouse(sdlButton) : 0;
++			handler.OnMouseInput(new MouseInput(ev, button, pos, int2.Zero, mods, taps));
++		}
++
++		void HandleFinger(Sdl2PlatformWindow device, IInputHandler handler, SDL.SDL_Event e, Modifiers mods)
++		{
++			var surface = device.SurfaceSize;
++			var x = e.tfinger.x * surface.Width;
++			var y = e.tfinger.y * surface.Height;
++			var id = e.tfinger.fingerId;
++
++			if (e.type == SDL.SDL_EventType.SDL_FINGERDOWN)
++			{
++				fingers[id] = (x, y);
++				if (fingers.Count == 1)
++				{
++					touchState = TouchState.PendingTap;
++					touchStartTime = e.tfinger.timestamp;
++					touchStartX = touchLastX = x;
++					touchStartY = touchLastY = y;
++					SendMouse(device, handler, MouseInputEvent.Move, MouseButton.None, x, y, mods);
++				}
++				else if (fingers.Count == 2)
++				{
++					if (touchState == TouchState.Select)
++						SendMouse(device, handler, MouseInputEvent.Up, MouseButton.Left, touchLastX, touchLastY, mods);
++
++					var pts = new List<(float X, float Y)>(fingers.Values);
++					touchState = TouchState.Gesture;
++					touchStartTime = e.tfinger.timestamp;
++					gestureStartX = touchLastX = (pts[0].X + pts[1].X) / 2;
++					gestureStartY = touchLastY = (pts[0].Y + pts[1].Y) / 2;
++					gestureStartDist = gestureDist = Distance(pts[0], pts[1]);
++				}
++
++				TouchDebug(device, "turun", x, y);
++				return;
++			}
++
++			if (e.type == SDL.SDL_EventType.SDL_FINGERMOTION)
++			{
++				if (!fingers.ContainsKey(id))
++					return;
++
++				fingers[id] = (x, y);
++				if (touchState == TouchState.Gesture && fingers.Count >= 2)
++				{
++					var pts = new List<(float X, float Y)>(fingers.Values);
++					var mx = (pts[0].X + pts[1].X) / 2;
++					var my = (pts[0].Y + pts[1].Y) / 2;
++					var dist = Distance(pts[0], pts[1]);
++					Game.ThorPanCamera(touchLastX - mx, touchLastY - my);
++					if (gestureDist > 1 && dist > 1)
++						Game.ThorZoomCamera((float)Math.Log(dist / gestureDist),
++							EventPosition(device, (int)mx, (int)my));
++					touchLastX = mx;
++					touchLastY = my;
++					gestureDist = dist;
++				}
++				else if (fingers.Count == 1)
++				{
++					if (touchState == TouchState.PendingTap)
++					{
++						var moved = Distance((x, y), (touchStartX, touchStartY));
++						if (moved > 24)
++						{
++							if (Game.ThorInRegularWorld && Game.ThorDragMode == "pan")
++							{
++								touchState = TouchState.Pan;
++								Game.ThorPanCamera(touchLastX - x, touchLastY - y);
++							}
++							else
++							{
++								touchState = TouchState.Select;
++								SendMouse(device, handler, MouseInputEvent.Down, MouseButton.Left, touchStartX, touchStartY, mods);
++								SendMouse(device, handler, MouseInputEvent.Move, MouseButton.Left, x, y, mods);
++							}
++
++							touchLastX = x;
++							touchLastY = y;
++						}
++					}
++					else if (touchState == TouchState.Pan)
++					{
++						Game.ThorPanCamera(touchLastX - x, touchLastY - y);
++						touchLastX = x;
++						touchLastY = y;
++					}
++					else if (touchState == TouchState.Select)
++					{
++						touchLastX = x;
++						touchLastY = y;
++						SendMouse(device, handler, MouseInputEvent.Move, MouseButton.Left, x, y, mods);
++					}
++				}
++
++				TouchDebug(device, "gerak", x, y);
++				return;
++			}
++
++			// SDL_FINGERUP
++			fingers.Remove(id);
++			if (touchState == TouchState.PendingTap && fingers.Count == 0)
++			{
++				// Ketuk singkat: klik kiri penuh di titik awal (menu + game).
++				SendMouse(device, handler, MouseInputEvent.Down, MouseButton.Left, touchStartX, touchStartY, mods);
++				SendMouse(device, handler, MouseInputEvent.Up, MouseButton.Left, touchStartX, touchStartY, mods);
++				touchState = TouchState.Idle;
++			}
++			else if (touchState == TouchState.Select && fingers.Count == 0)
++			{
++				SendMouse(device, handler, MouseInputEvent.Up, MouseButton.Left, x, y, mods);
++				touchState = TouchState.Idle;
++			}
++			else if (touchState == TouchState.Pan && fingers.Count == 0)
++				touchState = TouchState.Idle;
++			else if (touchState == TouchState.Gesture && fingers.Count < 2)
++			{
++				var quick = e.tfinger.timestamp - touchStartTime < 350;
++				var still = Math.Abs(touchLastX - gestureStartX) + Math.Abs(touchLastY - gestureStartY) < 48;
++				var noPinch = gestureStartDist <= 1 || Math.Abs(gestureDist / gestureStartDist - 1) < 0.15f;
++				if (quick && still && noPinch)
++				{
++					SendMouse(device, handler, MouseInputEvent.Move, MouseButton.None, touchLastX, touchLastY, mods);
++					SendMouse(device, handler, MouseInputEvent.Down, MouseButton.Right, touchLastX, touchLastY, mods);
++					SendMouse(device, handler, MouseInputEvent.Up, MouseButton.Right, touchLastX, touchLastY, mods);
++				}
++
++				touchState = fingers.Count == 0 ? TouchState.Idle : TouchState.WaitRelease;
++			}
++			else if (touchState == TouchState.WaitRelease && fingers.Count == 0)
++				touchState = TouchState.Idle;
++
++			TouchDebug(device, "lepas", x, y);
++		}
++
++		static float Distance((float X, float Y) a, (float X, float Y) b) =>
++			(float)Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
++
+ 		public void PumpInput(Sdl2PlatformWindow device, IInputHandler inputHandler, int2? lockedMousePosition)
+ 		{
+ 			var mods = MakeModifiers((int)SDL.SDL_GetModState());
+ 			inputHandler.ModifierKeys(mods);
++
++			// Thor: tahan lama nyaris diam di dalam game = mulai kotak seleksi.
++			if (touchState == TouchState.PendingTap && fingers.Count == 1 && Game.ThorInRegularWorld
++				&& SDL.SDL_GetTicks() - touchStartTime > 800
++				&& Distance((touchLastX, touchLastY), (touchStartX, touchStartY)) < 16)
++			{
++				touchState = TouchState.Select;
++				SendMouse(device, inputHandler, MouseInputEvent.Down, MouseButton.Left, touchStartX, touchStartY, mods);
++			}
+ 			MouseInput? pendingMotion = null;
+ 
+ 			while (SDL.SDL_PollEvent(out var e) != 0)
+ 			{
+ 				switch (e.type)
+ 				{
++					// Thor (Android): event jari asli SDL, diterjemahkan di HandleFinger.
++					case SDL.SDL_EventType.SDL_FINGERDOWN:
++					case SDL.SDL_EventType.SDL_FINGERMOTION:
++					case SDL.SDL_EventType.SDL_FINGERUP:
++						HandleFinger(device, inputHandler, e, mods);
++						break;
++
+ 					case SDL.SDL_EventType.SDL_QUIT:
+ 						// On macOS, we'd like to restrict Cmd + Q from suddenly exiting the game.
+ 						if (Platform.CurrentPlatform != PlatformType.OSX || !mods.HasModifier(Modifiers.Meta))
