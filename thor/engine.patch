@@ -875,3 +875,167 @@ diff --git a/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyUtils.cs b/OpenRA.Mods.
  			dropdown.GetText = () => (c.SpawnPoint == 0) ? "-" : Convert.ToChar('A' - 1 + c.SpawnPoint).ToString();
  
  			HideChildWidget(parent, "SPAWN");
+diff --git a/OpenRA.Mods.Common/Widgets/DropDownButtonWidget.cs b/OpenRA.Mods.Common/Widgets/DropDownButtonWidget.cs
+--- a/OpenRA.Mods.Common/Widgets/DropDownButtonWidget.cs
++++ b/OpenRA.Mods.Common/Widgets/DropDownButtonWidget.cs
+@@ -166,61 +166,51 @@
+ 			(panel as ScrollPanelWidget)?.ScrollToSelectedItem();
+ 		}
+ 
++		// Thor v0.3.1 (Android): panel dropdown terbukti auto-tutup lalu
++		// force close di HP (lobby slot, Map Options, observer). Semua
++		// dropdown di seluruh game diganti tombol siklus: ketuk = pilihan
++		// berikutnya sesudah yang sedang terpilih, tanpa panel sama sekali.
++		// Untuk dropdown aksi (tidak ada yang terpilih, mis. Slot Admin /
++		// kick), ketukan berurutan menjalankan aksi berikutnya bergiliran.
++		int thorCycleIndex = -1;
++
++		void ThorCycle(List<ScrollItemWidget> items)
++		{
++			var enabled = items.Where(i => !i.IsDisabled()).ToList();
++			if (enabled.Count == 0)
++				return;
++
++			var selected = enabled.FindIndex(i => i.IsSelected());
++			int next;
++			if (selected >= 0)
++				next = (selected + 1) % enabled.Count;
++			else
++				next = (thorCycleIndex + 1) % enabled.Count;
++
++			thorCycleIndex = next;
++			var onClick = enabled[next].OnClick;
++			Game.ThorBreadcrumb?.Invoke($"dropdown cycle: {Id} -> {next}/{enabled.Count}");
++			Game.RunAfterTick(() =>
++			{
++				try { onClick(); }
++				catch (Exception e) { Log.Write("debug", $"Thor dropdown cycle: {e}"); }
++			});
++		}
++
+ 		public void ShowDropDown<T>(string panelTemplate, int maxHeight, IEnumerable<T> options, Func<T, ScrollItemWidget, ScrollItemWidget> setupItem)
+ 		{
+ 			var substitutions = new Dictionary<string, int>() { { "DROPDOWN_WIDTH", Bounds.Width } };
+ 			var panel = (ScrollPanelWidget)Ui.LoadWidget(panelTemplate, null, new WidgetArgs() { { "substitutions", substitutions } });
+-
+ 			var itemTemplate = panel.Get<ScrollItemWidget>("TEMPLATE");
+-			panel.RemoveChildren();
+-			foreach (var option in options)
+-			{
+-				var o = option;
+-
+-				var item = setupItem(o, itemTemplate);
+-				var onClick = item.OnClick;
+-				item.OnClick = () => SafeItemClick(onClick);
+-
+-				panel.AddChild(item);
+-			}
+-
+-			panel.Bounds.Height = Math.Min(maxHeight, panel.ContentHeight);
+-			AttachPanel(panel);
++			ThorCycle(options.Select(o => setupItem(o, itemTemplate)).ToList());
+ 		}
+ 
+ 		public void ShowDropDown<T>(string panelTemplate, int height, Dictionary<string, IEnumerable<T>> groups, Func<T, ScrollItemWidget, ScrollItemWidget> setupItem)
+ 		{
+ 			var substitutions = new Dictionary<string, int>() { { "DROPDOWN_WIDTH", Bounds.Width } };
+ 			var panel = (ScrollPanelWidget)Ui.LoadWidget(panelTemplate, null, new WidgetArgs() { { "substitutions", substitutions } });
+-
+-			var headerTemplate = panel.GetOrNull<ScrollItemWidget>("HEADER");
+ 			var itemTemplate = panel.Get<ScrollItemWidget>("TEMPLATE");
+-			panel.RemoveChildren();
+-
+-			foreach (var kv in groups)
+-			{
+-				var group = kv.Key;
+-				if (group.Length > 0 && headerTemplate != null)
+-				{
+-					var header = ScrollItemWidget.Setup(headerTemplate, () => false, () => { });
+-					header.Get<LabelWidget>("LABEL").GetText = () => group;
+-					panel.AddChild(header);
+-				}
+-
+-				foreach (var option in kv.Value)
+-				{
+-					var o = option;
+-
+-					var item = setupItem(o, itemTemplate);
+-					var onClick = item.OnClick;
+-					item.OnClick = () => SafeItemClick(onClick);
+-
+-					panel.AddChild(item);
+-				}
+-			}
+-
+-			panel.Bounds.Height = Math.Min(height, panel.ContentHeight);
+-			AttachPanel(panel);
++			ThorCycle(groups.Values.SelectMany(g => g).Select(o => setupItem(o, itemTemplate)).ToList());
+ 		}
+ 	}
+ 
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/ColorPickerLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/ColorPickerLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/ColorPickerLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/ColorPickerLogic.cs
+@@ -193,16 +193,21 @@
+ 
+ 		public static void ShowColorDropDown(DropDownButtonWidget color, ColorPickerManagerInfo colorManager, WorldRenderer worldRenderer, Action onExit = null)
+ 		{
++			// Thor v0.3.1 (Android): panel pilihan warna juga panel dropdown
++			// yang berisiko auto-tutup/force close di HP. Ganti tombol
++			// siklus: ketuk = warna preset berikutnya.
+ 			color.RemovePanel();
+-
+-			var colorChooser = Game.LoadWidget(worldRenderer.World, "COLOR_CHOOSER", null, new WidgetArgs()
+-			{
+-				{ "onChange", (Action<Color>)(c => colorManager.Color = c) },
+-				{ "initialColor", colorManager.Color },
+-				{ "initialFaction", null }
++			var presets = colorManager.PresetColors().ToList();
++			if (presets.Count == 0)
++				return;
++
++			var next = presets[(presets.IndexOf(colorManager.Color) + 1) % presets.Count];
++			Game.ThorBreadcrumb?.Invoke($"color cycle: {next}");
++			Game.RunAfterTick(() =>
++			{
++				colorManager.Color = next;
++				onExit?.Invoke();
+ 			});
+-
+-			color.AttachPanel(colorChooser, onExit);
+ 		}
+ 
+ 		public override void Tick()
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyUtils.cs b/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyUtils.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyUtils.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyUtils.cs
+@@ -350,26 +350,9 @@
+ 		public static void ShowColorDropDown(DropDownButtonWidget color, Session.Client client,
+ 			OrderManager orderManager, WorldRenderer worldRenderer, ColorPickerManagerInfo colorManager)
+ 		{
+-			Action onExit = () =>
+-			{
+-				if (client == orderManager.LocalClient)
+-				{
+-					Game.Settings.Player.Color = colorManager.Color;
+-					Game.Settings.Save();
+-				}
+-
+-				color.RemovePanel();
+-				orderManager.IssueOrder(Order.Command($"color {client.Index} {colorManager.Color}"));
+-			};
+-
+-			var colorChooser = Game.LoadWidget(worldRenderer.World, "COLOR_CHOOSER", null, new WidgetArgs()
+-			{
+-				{ "onChange", (Action<Color>)(c => colorManager.Color = c) },
+-				{ "initialColor", client.Color },
+-				{ "initialFaction", client.Faction }
+-			});
+-
+-			color.AttachPanel(colorChooser, onExit);
++			// Thor v0.3.1: tanpa panel, ketuk = warna berikutnya.
++			color.RemovePanel();
++			CycleColor(client, orderManager);
+ 		}
+ 
+ 		public static void SelectSpawnPoint(OrderManager orderManager, MapPreviewWidget mapPreview, MapPreview preview, MouseInput mi)

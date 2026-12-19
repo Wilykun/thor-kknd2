@@ -126,6 +126,17 @@ Mode ini memakai spectator dan bot bawaan engine OpenRA, jadi tidak perlu file t
 Sebagai penonton seluruh map terlihat (fog dimatikan) dan zoom-out dibuka; seret 1 jari untuk
 mengikuti pertempuran.
 
+## Perbaikan v0.3.1
+
+- **Semua dropdown di seluruh game diganti tombol siklus** — panel dropdown terbukti
+  auto-tutup lalu force close di HP (tab Options lobby: Resources, Game Speed, Units,
+  Oil Amount, Oil Burn). Sekarang **ketuk = pilihan berikutnya** di semua tempat:
+  Map Options, Slot Admin, kick pemain, observer shroud in-game, Settings (Display,
+  Audio, Input, Hotkeys), Change Map (filter mode/urutan), misi (difficulty/game
+  speed), replay, dan warna pemain (ketuk = warna preset berikutnya). Tidak ada panel
+  yang auto-tutup, tidak ada force close. Nilai yang sedang aktif tetap tampil di
+  tombolnya, ketuk lagi untuk lanjut ke pilihan berikutnya sampai berputar kembali.
+
 ## Perbaikan v0.3.0
 
 - **Dropdown lobby diganti tombol siklus** — panel dropdown slot pemain crash native berulang kali di HP, jadi sekarang tidak ada panel dropdown sama sekali di lobby. **Ketuk slot pemain untuk ganti**: Open → Closed → Computer → Open. Ketuk juga berlaku untuk warna, faction, team, handicap, dan spawn (ketuk = pilihan berikutnya).
