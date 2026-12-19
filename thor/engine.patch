@@ -246,3 +246,17 @@ index 33bcfb5..85b6906 100644
  			});
  		}
  
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/Ingame/ObserverShroudSelectorLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/Ingame/ObserverShroudSelectorLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Ingame/ObserverShroudSelectorLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Ingame/ObserverShroudSelectorLogic.cs
+@@ -104,7 +104,9 @@
+ 
+ 			var groups = new Dictionary<string, IEnumerable<CameraOption>>();
+ 
+-			combined = new CameraOption(this, world, modData.Translation.GetString(CameraOptionAllPlayers), world.Players.First(p => p.InternalName == "Everyone"));
++			// Thor (Android): "All Players" memakai RenderPlayer null (seluruh map terlihat),
++			// bukan player "Everyone" — beralih ke Everyone membuat game crash di HP.
++			combined = new CameraOption(this, world, modData.Translation.GetString(CameraOptionAllPlayers), null);
+ 			disableShroud = new CameraOption(this, world, modData.Translation.GetString(CameraOptionDisableShroud), null);
+ 			if (!limitViews)
+ 				groups.Add(modData.Translation.GetString(CameraOptionOther), new List<CameraOption>() { combined, disableShroud });

@@ -1,0 +1,119 @@
+Container@THOR_PANEL:
+	Logic: ThorSettingsLogic
+	Width: PARENT_RIGHT
+	Height: PARENT_BOTTOM
+	Children:
+		ScrollPanel@THOR_SCROLLPANEL:
+			Width: PARENT_RIGHT
+			Height: PARENT_BOTTOM
+			CollapseHiddenChildren: True
+			TopBottomSpacing: 5
+			ItemSpacing: 12
+			Children:
+				Label@THOR_TITLE:
+					X: 10
+					Width: PARENT_RIGHT - 24
+					Height: 25
+					Font: Bold
+					Text: Pengaturan HP / Android
+				Container@ROW_DISPLAY:
+					Width: PARENT_RIGHT - 24
+					Height: 62
+					Children:
+						Label@THOR_DISPLAY_LABEL:
+							X: 10
+							Width: PARENT_RIGHT
+							Height: 20
+							Font: Regular
+							Text: Mode tampilan (berlaku setelah game dibuka ulang)
+						Button@THOR_DISPLAY_MODE:
+							X: 10
+							Y: 24
+							Width: 320
+							Height: 34
+							Font: Bold
+				Container@ROW_DRAG:
+					Width: PARENT_RIGHT - 24
+					Height: 62
+					Children:
+						Label@THOR_DRAG_LABEL:
+							X: 10
+							Width: PARENT_RIGHT
+							Height: 20
+							Font: Regular
+							Text: Seret 1 jari di dalam game
+						Button@THOR_DRAG_MODE:
+							X: 10
+							Y: 24
+							Width: 320
+							Height: 34
+							Font: Bold
+				Container@ROW_SENS:
+					Width: PARENT_RIGHT - 24
+					Height: 62
+					Children:
+						Label@THOR_PAN_SENSITIVITY_LABEL:
+							X: 10
+							Width: PARENT_RIGHT
+							Height: 20
+							Font: Regular
+						Slider@THOR_PAN_SENSITIVITY:
+							X: 10
+							Y: 28
+							Width: 420
+							Height: 24
+				Container@ROW_UI:
+					Width: PARENT_RIGHT - 24
+					Height: 62
+					Children:
+						Label@THOR_UI_LABEL:
+							X: 10
+							Width: PARENT_RIGHT
+							Height: 20
+							Font: Regular
+							Text: Ukuran UI semua halaman (langsung terasa)
+						Button@THOR_UI_SIZE:
+							X: 10
+							Y: 24
+							Width: 320
+							Height: 34
+							Font: Bold
+				Container@ROW_PERF:
+					Width: PARENT_RIGHT - 24
+					Height: 82
+					Children:
+						Label@THOR_PERF_LABEL:
+							X: 10
+							Width: PARENT_RIGHT
+							Height: 20
+							Font: Regular
+							Text: Performa (resolusi render berlaku setelah game dibuka ulang)
+						Button@THOR_PERF_MODE:
+							X: 10
+							Y: 24
+							Width: 320
+							Height: 34
+							Font: Bold
+						Label@THOR_PERF_DESC:
+							X: 10
+							Y: 62
+							Width: PARENT_RIGHT
+							Height: 20
+							Font: Small
+							Text: 60 FPS = target 60, render lebih ringan. Hemat = maks 30 FPS, paling ringan.
+				Container@ROW_FPS:
+					Width: PARENT_RIGHT - 24
+					Height: 34
+					Children:
+						Checkbox@THOR_SHOW_FPS:
+							X: 10
+							Width: PARENT_RIGHT
+							Height: 28
+							Font: Regular
+							Text: Tampilkan FPS di pojok layar (debug)
+				Label@THOR_HELP:
+					X: 10
+					Width: PARENT_RIGHT - 24
+					Height: 90
+					Font: Small
+					Text: Kontrol sentuh - seret 1 jari: geser kamera. Ketuk: pilih/perintah. Cubit 2 jari: zoom. Ketuk 2 jari: klik kanan. Tombol Keluar di pojok kiri atas kembali ke lobby.

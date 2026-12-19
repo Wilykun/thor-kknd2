@@ -33,6 +33,9 @@ public static class ThorInput
 		ThorOverlay.FrameCount++;
 		ThorDeckBridge.Pump();
 
+		// HP satu layar: jangan gambar kursor panah PC. Gamepad tetap dapat kursor.
+		OpenRA.Game.HideCursor = ThorGameSettings.HideTouchCursor && pad == IntPtr.Zero;
+
 		// OpenRA renders on its own thread, so the GL context is not current here: find the (only) SDL window instead
 		if (window == IntPtr.Zero)
 			for (uint id = 1; id < 8 && window == IntPtr.Zero; id++)
@@ -160,6 +163,23 @@ public static class ThorInput
 	static float tx, ty; // posisi awal jari pertama
 	static float lx, ly; // posisi terakhir jari pertama / titik tengah 2 jari
 	static float gStartX, gStartY, gDist, gStartDist;
+	static float panRemX, panRemY; // sisa subpiksel pan agar seret pelan tidak hilang karena truncasi int
+
+	static void PanCamera(OpenRA.Graphics.WorldRenderer wr, float dx, float dy)
+	{
+		// Scroll() membagi delta dengan Zoom dan tampilan diskala UIScale,
+		// jadi kalikan UIScale agar map mengikuti jari 1:1 di layar.
+		var scale = ThorSettings.PanSensitivity * OpenRA.Game.Settings.Graphics.UIScale;
+		panRemX += dx * scale;
+		panRemY += dy * scale;
+		var ix = (int)panRemX;
+		var iy = (int)panRemY;
+		if (ix == 0 && iy == 0)
+			return;
+		panRemX -= ix;
+		panRemY -= iy;
+		wr.Viewport.Scroll(new OpenRA.float2(ix, iy), false);
+	}
 
 	static void Touch(IntPtr window)
 	{
@@ -170,7 +190,6 @@ public static class ThorInput
 		var n = SDL.SDL_GetNumTouchFingers(dev);
 		SDL.SDL_GetWindowSize(window, out var ww, out var wh);
 		var now = Environment.TickCount64;
-		var sens = ThorSettings.PanSensitivity;
 
 		(float X, float Y) Finger(int i)
 		{
@@ -196,7 +215,7 @@ public static class ThorInput
 			}
 			else if (ThorDeckBridge.Renderer is { } wr)
 			{
-				wr.Viewport.Scroll(new OpenRA.float2((lx - mx) * sens, (ly - my) * sens), false);
+				PanCamera(wr, lx - mx, ly - my);
 				if (gDist > 1 && dist > 1)
 					wr.Viewport.AdjustZoom(MathF.Log(dist / gDist), new OpenRA.int2((int)mx, (int)my));
 				lx = mx;
@@ -222,12 +241,12 @@ public static class ThorInput
 				case 1:
 				{
 					var moved = MathF.Sqrt((fx - tx) * (fx - tx) + (fy - ty) * (fy - ty));
-					if (moved > 28)
+					if (moved > 16)
 					{
 						if (ThorSettings.DragMode == "pan" && ThorDeckBridge.Renderer is { } wr)
 						{
 							touchState = 2;
-							wr.Viewport.Scroll(new OpenRA.float2((lx - fx) * sens, (ly - fy) * sens), false);
+							PanCamera(wr, lx - fx, ly - fy);
 						}
 						else
 						{
@@ -239,9 +258,10 @@ public static class ThorInput
 						lx = cx = fx;
 						ly = cy = fy;
 					}
-					else if (now - touchStart > 450 && ThorDeckBridge.Renderer != null)
+					else if (now - touchStart > 800 && moved < 12 && ThorDeckBridge.Renderer != null)
 					{
-						// tahan lama tanpa bergerak: mulai kotak seleksi dari titik awal
+						// tahan lama nyaris tanpa bergerak: mulai kotak seleksi dari titik awal.
+						// 800ms (bukan 450) agar seret pelan tidak keburu jadi kotak seleksi.
 						touchState = 4;
 						Click(window, SDL.SDL_BUTTON_LEFT, true, tx, ty);
 					}
@@ -250,7 +270,8 @@ public static class ThorInput
 				}
 
 				case 2:
-					ThorDeckBridge.Renderer?.Viewport.Scroll(new OpenRA.float2((lx - fx) * sens, (ly - fy) * sens), false);
+					if (ThorDeckBridge.Renderer is { } wr2)
+						PanCamera(wr2, lx - fx, ly - fy);
 					lx = cx = fx;
 					ly = cy = fy;
 					break;

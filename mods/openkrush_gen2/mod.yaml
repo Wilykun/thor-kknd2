@@ -150,7 +150,8 @@ ChromeLayout:
 	common|chrome/ingame-infochat.yaml
 	openkrush_gen2|chrome/mainmenu.yaml
 	common|chrome/mainmenu-prompts.yaml
-	common|chrome/settings.yaml
+	openkrush_gen2|chrome/settings.yaml
+	openkrush_gen2|chrome/settings-thor.yaml
 	common|chrome/settings-display.yaml
 	common|chrome/settings-audio.yaml
 	common|chrome/settings-input.yaml

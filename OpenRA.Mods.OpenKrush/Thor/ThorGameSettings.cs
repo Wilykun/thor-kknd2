@@ -1,0 +1,97 @@
+#region Copyright & License Information
+
+/*
+ * Copyright 2007-2026 The OpenKrush Developers (see AUTHORS)
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+
+#endregion
+
+namespace OpenRA.Mods.OpenKrush.Thor;
+
+/// <summary>
+/// Satu-satunya sumber pengaturan khusus APK (mode tampilan, seret sentuh,
+/// ukuran UI, FPS debug, performa). Halaman Settings di dalam game dan
+/// overlay Android membaca/menulis nilai yang sama di sini; host Android
+/// menyimpan perubahan ke SharedPreferences lewat <see cref="Changed"/>.
+/// Field volatile karena diakses dari thread game dan thread UI Android.
+/// </summary>
+public static class ThorGameSettings
+{
+	/// Mode tampilan: "auto" (deteksi layar kedua), "hp" (satu layar),
+	/// "console" (dual-screen). Berlaku saat game dimulai.
+	public static volatile string DisplayMode = "auto";
+
+	/// Mode seret 1 jari: "pan" (geser kamera, default) atau "select"
+	/// (kotak seleksi). Berlaku realtime.
+	public static volatile string DragMode = "pan";
+
+	/// Sensitivitas geser kamera sentuh (0,5-2,5). Berlaku realtime.
+	public static volatile float PanSensitivity = 1f;
+
+	/// FPS kecil di pojok layar (debug). Default mati, berlaku realtime.
+	public static volatile bool ShowFps;
+
+	/// Ukuran UI: "auto", "small", "medium", "large". Berlaku realtime
+	/// dari Settings game; dari overlay berlaku saat game dibuka ulang.
+	public static volatile string UiSize = "auto";
+
+	/// Mode performa: "auto", "60" (target 60 FPS), "hemat".
+	/// Batas FPS berlaku realtime, resolusi render saat game dimulai.
+	public static volatile string PerfMode = "auto";
+
+	/// Sembunyikan kursor panah PC (HP satu layar, tanpa mouse/gamepad).
+	public static volatile bool HideTouchCursor;
+
+	/// Deck layar bawah sedang tampil (mode Console): snapshot deck hanya
+	/// dihitung bila ini true, supaya HP satu layar tidak terbebani.
+	public static volatile bool DeckActive;
+
+	/// Dipanggil setiap ada perubahan dari Settings game/overlay.
+	/// Host Android memasang handler untuk menyimpan ke SharedPreferences.
+	public static Action? Changed;
+
+	public static void NotifyChanged() => Changed?.Invoke();
+
+	/// Tinggi logis target per ukuran UI. Panel bawaan game 900x600, jadi
+	/// tinggi efektif tidak boleh di bawah 600 (Besar = 600 persis).
+	/// Di layar 2340x1080: Kecil 1,50x, Otomatis ~1,64x, Sedang 1,69x,
+	/// Besar 1,80x — bedanya terasa, bukan cuma beberapa persen.
+	public static float UiScaleFor(int screenW, int screenH, bool consoleMode, float density)
+	{
+		var targetHeight = UiSize switch
+		{
+			"small" => 720f,
+			"medium" => 640f,
+			"large" => 600f,
+			_ => consoleMode ? 720f : density >= 2.5f ? 660f : density >= 2f ? 680f : 720f,
+		};
+		var scale = Math.Clamp(screenH / targetHeight, 1f, 1.8f);
+		return Math.Min(scale, screenW / 900f);
+	}
+
+	/// Skala resolusi render per mode performa (dikalikan ukuran layar asli).
+	/// Render di bawah resolusi asli lalu di-upscale SDL: beban GPU turun
+	/// banyak di HP, gambar sedikit lebih lembut.
+	public static float RenderScale => PerfMode switch
+	{
+		"60" => 0.67f,
+		"hemat" => 0.5f,
+		_ => 0.8f,
+	};
+
+	/// Terapkan batas FPS + vsync mode performa ke pengaturan engine.
+	/// Tanpa ini render terikat tick logika 40ms (maks ~25 FPS).
+	public static void ApplyPerfToEngine()
+	{
+		var g = Game.Settings.Graphics;
+		g.CapFramerate = true;
+		g.MaxFramerate = PerfMode == "hemat" ? 30 : 60;
+		g.CapFramerateToGameFps = false;
+		g.VSync = true;
+	}
+}

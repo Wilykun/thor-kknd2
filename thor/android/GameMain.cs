@@ -41,6 +41,9 @@ public static class GameMain
 			var consoleMode = ThorSettings.DisplayMode == "console"
 				|| (ThorSettings.DisplayMode != "hp" && hasSecondDisplay);
 			OpenRA.Mods.OpenKrush.Thor.ThorDeckBridge.HideSidebar = consoleMode;
+			// HP satu layar: kursor panah PC disembunyikan (sentuh, bukan mouse).
+			OpenRA.Mods.OpenKrush.Thor.ThorGameSettings.HideTouchCursor = !consoleMode;
+			OpenRA.Mods.OpenKrush.Thor.ThorGameSettings.DeckActive = consoleMode;
 			Log.Info(Tag, $"display mode={ThorSettings.DisplayMode} console={consoleMode} displays={displays.Length}");
 
 			// Ukuran layar asli (landscape) supaya fullscreen pas, tanpa strip hitam SDL.
@@ -59,16 +62,14 @@ public static class GameMain
 			// di HP (target tinggi logis lebih kecil = UI lebih besar), tanpa memotong panel
 			// 600px (lobby/pengaturan/pilihan map). Console dual-screen tetap skala lama.
 			var density = app.Resources!.DisplayMetrics!.Density;
-			var targetHeight = ThorSettings.UiSize switch
-			{
-				"small" => 720f,
-				"medium" => 660f,
-				"large" => 620f,
-				_ => consoleMode ? 720f : density >= 2.5f ? 640f : density >= 2f ? 660f : 720f,
-			};
-			var uiScale = Math.Clamp(screenH / targetHeight, 1f, 1.8f);
-			uiScale = Math.Min(uiScale, screenW / 1024f); // lebar logis jangan terlalu sempit
-			Log.Info(Tag, $"ui size={ThorSettings.UiSize} density={density} scale={uiScale:0.00} effective={screenW / uiScale:0}x{screenH / uiScale:0}");
+
+			// Mode performa: render di bawah resolusi asli lalu di-upscale,
+			// beban GPU turun banyak di HP (lihat ThorGameSettings.RenderScale).
+			var renderScale = consoleMode ? 1f : OpenRA.Mods.OpenKrush.Thor.ThorGameSettings.RenderScale;
+			var renderW = Math.Max(960, (int)(screenW * renderScale));
+			var renderH = Math.Max(540, (int)(screenH * renderScale));
+			var uiScale = OpenRA.Mods.OpenKrush.Thor.ThorGameSettings.UiScaleFor(renderW, renderH, consoleMode, density);
+			Log.Info(Tag, $"ui size={ThorSettings.UiSize} density={density} scale={uiScale:0.00} effective={renderW / uiScale:0}x{renderH / uiScale:0} perf={ThorSettings.PerfMode} render={renderW}x{renderH}");
 
 			ThorInput.Install();
 			SDL2.SDL.SDL_SetHint(SDL2.SDL.SDL_HINT_TOUCH_MOUSE_EVENTS, "0"); // touch is translated in ThorInput
@@ -81,8 +82,13 @@ public static class GameMain
 				"Engine.SupportDir=" + SupportDir,
 				"Graphics.GLProfile=Embedded",
 				"Graphics.Mode=PseudoFullscreen",
-				$"Graphics.FullscreenSize={screenW},{screenH}",
-				$"Graphics.WindowedSize={screenW},{screenH}",
+				$"Graphics.FullscreenSize={renderW},{renderH}",
+				$"Graphics.WindowedSize={renderW},{renderH}",
+				// Tanpa cap ini render terikat tick logika 40ms (maks ~25 FPS).
+				"Graphics.CapFramerate=True",
+				"Graphics.MaxFramerate=" + (ThorSettings.PerfMode == "hemat" ? "30" : "60"),
+				"Graphics.CapFramerateToGameFps=False",
+				"Graphics.VSync=True",
 				"Graphics.UIScale=" + uiScale.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture),
 				"Graphics.ViewportDistance=Close", // world at an integer 2x zoom (960x540 view); "Medium" gave 1.5x = uneven pixels
 				"Graphics.DisableHardwareCursors=True", // Android shows no SDL cursor without a mouse; the stick needs a visible one // 6" 1080p screen: OpenRA's UI at 1280x720 logical
@@ -114,6 +120,10 @@ public static class GameMain
 		{
 			Log.Error(Tag, e.ToString());
 			try { File.WriteAllText(Path.Combine(SupportDir, "thor-crash.txt"), e.ToString()); } catch { }
+
+			// Proses harus benar-benar mati: kalau tidak, membuka aplikasi lagi
+			// hanya menampilkan layar hitam dari activity lama yang sudah selesai.
+			Android.OS.Process.KillProcess(Android.OS.Process.MyPid());
 			return 1;
 		}
 	}

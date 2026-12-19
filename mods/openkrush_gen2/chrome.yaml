@@ -376,6 +376,22 @@ observer-scrollitem-highlighted:
 observer-scrollheader-highlighted:
 	Inherits: scrollheader-highlighted
 
+# Koleksi lain yang dirujuk chrome common tapi belum terdefinisi di gen2;
+# tanpa ini tooltip produksi/indikator mute/layar load save crash saat digambar.
+sidebar-bits:
+	Inherits: ^Glyphs
+	Regions:
+		production-tooltip-cost: 0, 0, 0, 0
+		production-tooltip-time: 0, 0, 0, 0
+		production-tooltip-power: 0, 0, 0, 0
+		indicator-muted: 0, 0, 0, 0
+
+tooltip-separator:
+	Inherits: separator
+
+loadscreen-stripe:
+	Inherits: dialog
+
 mainmenu-border:
 	Inherits: ^Dialog
 	PanelRegion: 650, 389, 39, 39, 38, 38, 39, 39

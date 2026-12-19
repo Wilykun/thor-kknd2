@@ -281,7 +281,16 @@ public class ThorDeckBridge : ITick, IWorldLoaded, INotifyActorDisposing
 		if (HideSidebar && Ui.Root.GetOrNull(SidebarWidget.Identifier) is { Visible: true } sidebar)
 			sidebar.Visible = false;
 
-		if (world.WorldTick % 3 == 0)
+		// Pengaman: RenderPlayer "Everyone" membuat game crash di HP (lihat
+		// ObserverShroudSelectorLogic); penonton selalu tanpa shroud.
+		if (world.LocalPlayer == null && world.RenderPlayer?.InternalName == "Everyone")
+			world.RenderPlayer = null;
+
+		// Snapshot deck hanya perlu bila deck layar bawah tampil (Console).
+		// Di HP satu layar snapshot penuh tiap 3 tick membebani CPU tanpa guna;
+		// cukup perbarui jarang untuk tombol Keluar/status.
+		var snapshotInterval = ThorGameSettings.DeckActive ? 3 : 25;
+		if (world.WorldTick % snapshotInterval == 0)
 			Current = this.Snapshot(world, this.wr);
 	}
 

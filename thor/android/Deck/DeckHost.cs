@@ -27,6 +27,7 @@ public class DeckHost : Java.Lang.Object, Application.IActivityLifecycleCallback
 		{
 			deck?.Dismiss();
 			deck = null;
+			OpenRA.Mods.OpenKrush.Thor.ThorGameSettings.DeckActive = false;
 			return;
 		}
 
@@ -40,7 +41,12 @@ public class DeckHost : Java.Lang.Object, Application.IActivityLifecycleCallback
 			return;
 
 		deck = new DeckPresentation(activity, lower);
-		try { deck.Show(); } catch (WindowManagerBadTokenException) { deck = null; }
+		try
+		{
+			deck.Show();
+			OpenRA.Mods.OpenKrush.Thor.ThorGameSettings.DeckActive = true;
+		}
+		catch (WindowManagerBadTokenException) { deck = null; }
 	}
 
 	void Close(Activity activity)
@@ -49,6 +55,7 @@ public class DeckHost : Java.Lang.Object, Application.IActivityLifecycleCallback
 			return;
 		deck?.Dismiss();
 		deck = null;
+		OpenRA.Mods.OpenKrush.Thor.ThorGameSettings.DeckActive = false;
 	}
 
 	public void OnActivityPaused(Activity activity) { }

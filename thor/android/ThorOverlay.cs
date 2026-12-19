@@ -31,7 +31,7 @@ public static class ThorOverlay
 		var density = activity.Resources!.DisplayMetrics!.Density;
 		int Dp(float v) => (int)(v * density);
 
-		var root = new FrameLayout(activity);
+		var root = new FrameLayout(activity) { Clickable = false, Focusable = false }; // sentuh di luar tombol harus tembus ke game
 
 		TextView CornerButton(string text)
 		{
@@ -225,7 +225,14 @@ public static class ThorOverlay
 			new[] { ("auto", "Otomatis"), ("small", "Kecil"), ("medium", "Sedang"), ("large", "Besar") },
 			() => ThorSettings.UiSize,
 			v => ThorSettings.UiSize = v), dp, 6);
-		AddRow(panel, Label(a, "Otomatis menyesuaikan ukuran layar dan kerapatan HP. Perubahan ukuran UI berlaku setelah game dibuka ulang.", 13, Ui.Text3), dp, 6);
+		AddRow(panel, Label(a, "Otomatis menyesuaikan ukuran layar dan kerapatan HP. Dari sini berlaku setelah game dibuka ulang; dari Settings di dalam game langsung terasa.", 13, Ui.Text3), dp, 6);
+
+		AddRow(panel, Label(a, "Performa"), dp, 18);
+		AddRow(panel, Choices(a, dp,
+			new[] { ("auto", "Otomatis"), ("60", "60 FPS"), ("hemat", "Hemat") },
+			() => ThorSettings.PerfMode,
+			v => ThorSettings.PerfMode = v), dp, 6);
+		AddRow(panel, Label(a, "60 FPS = target 60, render lebih ringan. Hemat = maks 30 FPS. Resolusi render berlaku setelah game dibuka ulang. Pengaturan yang sama juga ada di Settings di dalam game (tab HP/Android).", 13, Ui.Text3), dp, 6);
 
 		AddRow(panel, Label(a, "Debug"), dp, 18);
 		AddRow(panel, Choices(a, dp,

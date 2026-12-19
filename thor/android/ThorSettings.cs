@@ -1,50 +1,74 @@
 using Android.Content;
+using OpenRA.Mods.OpenKrush.Thor;
 
 namespace ThorKKND2;
 
-/// Pengaturan khusus APK (di luar pengaturan bawaan OpenRA), disimpan di SharedPreferences.
-/// Dibaca dari thread game (ThorInput/GameMain) dan ditulis dari overlay Android,
-/// jadi semua field volatile. Nilai default aman untuk HP satu layar.
+/// Pengaturan khusus APK, disimpan di SharedPreferences. Nilai hidupnya ada
+/// di ThorGameSettings (satu sumber untuk Settings game + overlay Android);
+/// kelas ini hanya memuat/menyimpan dan meneruskan perubahan.
 public static class ThorSettings
 {
-	/// Mode tampilan: "auto" (deteksi layar kedua), "hp" (satu layar, sidebar bawaan),
-	/// "console" (dual-screen, deck di layar bawah). Berlaku saat game dimulai.
-	public static volatile string DisplayMode = "auto";
+	public static string DisplayMode
+	{
+		get => ThorGameSettings.DisplayMode;
+		set => ThorGameSettings.DisplayMode = value;
+	}
 
-	/// Mode seret 1 jari di dalam game: "pan" (geser kamera, default) atau
-	/// "select" (kotak seleksi seperti versi lama). Berlaku realtime.
-	public static volatile string DragMode = "pan";
+	public static string DragMode
+	{
+		get => ThorGameSettings.DragMode;
+		set => ThorGameSettings.DragMode = value;
+	}
 
-	/// Sensitivitas geser kamera sentuh (0,5–2,5). Berlaku realtime.
-	public static volatile float PanSensitivity = 1f;
+	public static float PanSensitivity
+	{
+		get => ThorGameSettings.PanSensitivity;
+		set => ThorGameSettings.PanSensitivity = value;
+	}
 
-	/// Tampilkan FPS kecil di pojok layar (mode debug). Default mati, berlaku realtime.
-	public static volatile bool ShowFps;
+	public static bool ShowFps
+	{
+		get => ThorGameSettings.ShowFps;
+		set => ThorGameSettings.ShowFps = value;
+	}
 
-	/// Ukuran UI semua halaman: "auto" (deteksi layar+density), "small", "medium", "large".
-	/// Berlaku saat game dimulai (UIScale engine).
-	public static volatile string UiSize = "auto";
+	public static string UiSize
+	{
+		get => ThorGameSettings.UiSize;
+		set => ThorGameSettings.UiSize = value;
+	}
+
+	public static string PerfMode
+	{
+		get => ThorGameSettings.PerfMode;
+		set => ThorGameSettings.PerfMode = value;
+	}
 
 	static ISharedPreferences? prefs;
 
 	public static void Load(Context ctx)
 	{
 		prefs = ctx.GetSharedPreferences("thor-settings", FileCreationMode.Private);
-		DisplayMode = prefs!.GetString("displayMode", "auto") ?? "auto";
-		DragMode = prefs.GetString("dragMode", "pan") ?? "pan";
-		PanSensitivity = Math.Clamp(prefs.GetFloat("panSensitivity", 1f), 0.5f, 2.5f);
-		ShowFps = prefs.GetBoolean("showFps", false);
-		UiSize = prefs.GetString("uiSize", "auto") ?? "auto";
+		ThorGameSettings.DisplayMode = prefs!.GetString("displayMode", "auto") ?? "auto";
+		ThorGameSettings.DragMode = prefs.GetString("dragMode", "pan") ?? "pan";
+		ThorGameSettings.PanSensitivity = Math.Clamp(prefs.GetFloat("panSensitivity", 1f), 0.5f, 2.5f);
+		ThorGameSettings.ShowFps = prefs.GetBoolean("showFps", false);
+		ThorGameSettings.UiSize = prefs.GetString("uiSize", "auto") ?? "auto";
+		ThorGameSettings.PerfMode = prefs.GetString("perfMode", "auto") ?? "auto";
+
+		// Perubahan dari Settings di dalam game ikut tersimpan.
+		ThorGameSettings.Changed = Save;
 	}
 
 	public static void Save()
 	{
 		prefs?.Edit()!
-			.PutString("displayMode", DisplayMode)!
-			.PutString("dragMode", DragMode)!
-			.PutFloat("panSensitivity", PanSensitivity)!
-			.PutBoolean("showFps", ShowFps)!
-			.PutString("uiSize", UiSize)!
+			.PutString("displayMode", ThorGameSettings.DisplayMode)!
+			.PutString("dragMode", ThorGameSettings.DragMode)!
+			.PutFloat("panSensitivity", ThorGameSettings.PanSensitivity)!
+			.PutBoolean("showFps", ThorGameSettings.ShowFps)!
+			.PutString("uiSize", ThorGameSettings.UiSize)!
+			.PutString("perfMode", ThorGameSettings.PerfMode)!
 			.Apply();
 	}
 }
