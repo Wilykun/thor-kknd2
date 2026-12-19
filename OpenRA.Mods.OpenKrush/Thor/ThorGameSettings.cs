@@ -70,7 +70,10 @@ public static class ThorGameSettings
 			"large" => 600f,
 			_ => consoleMode ? 720f : density >= 2.5f ? 660f : density >= 2f ? 680f : 720f,
 		};
-		var scale = Math.Clamp(screenH / targetHeight, 1f, 1.8f);
+		// Batas bawah < 1 wajib: di mode Performa resolusi render di bawah
+		// layar asli (mis. 1170x540), UIScale 0,9 membuat tinggi efektif
+		// tetap 600. Clamp lama minimum 1,0 memotong panel 600px.
+		var scale = Math.Clamp(screenH / targetHeight, 0.5f, 1.8f);
 		return Math.Min(scale, screenW / 900f);
 	}
 
@@ -79,9 +82,11 @@ public static class ThorGameSettings
 	/// banyak di HP, gambar sedikit lebih lembut.
 	public static float RenderScale => PerfMode switch
 	{
-		"60" => 0.67f,
+		// 0,8x terbukti terlalu berat di HP Wily (FPS menu mentok 21-22
+		// karena render shellmap + vsync). 60 FPS render separuh resolusi.
+		"60" => 0.5f,
 		"hemat" => 0.5f,
-		_ => 0.8f,
+		_ => 0.67f,
 	};
 
 	/// Terapkan batas FPS + vsync mode performa ke pengaturan engine.
@@ -92,6 +97,8 @@ public static class ThorGameSettings
 		g.CapFramerate = true;
 		g.MaxFramerate = PerfMode == "hemat" ? 30 : 60;
 		g.CapFramerateToGameFps = false;
-		g.VSync = true;
+		// VSync mati di mode 60: swap interval 1 mengunci frame ke kelipatan
+		// vsync (21-22 FPS di menu). Diterapkan ke SDL oleh ThorInput.Frame.
+		g.VSync = PerfMode != "60";
 	}
 }

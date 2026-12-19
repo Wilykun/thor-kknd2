@@ -88,7 +88,7 @@ public static class GameMain
 				"Graphics.CapFramerate=True",
 				"Graphics.MaxFramerate=" + (ThorSettings.PerfMode == "hemat" ? "30" : "60"),
 				"Graphics.CapFramerateToGameFps=False",
-				"Graphics.VSync=True",
+				"Graphics.VSync=" + (ThorSettings.PerfMode == "60" ? "False" : "True"),
 				"Graphics.UIScale=" + uiScale.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture),
 				"Graphics.ViewportDistance=Close", // world at an integer 2x zoom (960x540 view); "Medium" gave 1.5x = uneven pixels
 				"Graphics.DisableHardwareCursors=True", // Android shows no SDL cursor without a mouse; the stick needs a visible one // 6" 1080p screen: OpenRA's UI at 1280x720 logical

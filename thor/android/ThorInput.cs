@@ -28,10 +28,23 @@ public static class ThorInput
 
 	public static void Install() => OpenRA.Game.FrameHook = Frame;
 
+	static string? appliedPerf;
+
 	static void Frame()
 	{
 		ThorOverlay.FrameCount++;
 		ThorDeckBridge.Pump();
+
+		// VSync: setting engine tidak pernah diterapkan ke SDL oleh engine,
+		// jadi swap interval bawaan Android (1) mengunci frame ke kelipatan
+		// vsync dan FPS mentok ~21-22 di menu. Mode 60 FPS mematikan VSync
+		// (cap 60 dari engine tetap menjaga batasnya), mode lain menyalakannya.
+		if (appliedPerf != ThorGameSettings.PerfMode && OpenRA.Game.Renderer != null)
+		{
+			appliedPerf = ThorGameSettings.PerfMode;
+			OpenRA.Game.Renderer.SetVSyncEnabled(appliedPerf != "60");
+			Android.Util.Log.Info(GameMain.Tag, $"perf={appliedPerf} vsync={appliedPerf != "60"}");
+		}
 
 		// HP satu layar: jangan gambar kursor panah PC. Gamepad tetap dapat kursor.
 		OpenRA.Game.HideCursor = ThorGameSettings.HideTouchCursor && pad == IntPtr.Zero;
@@ -91,7 +104,7 @@ public static class ThorInput
 		var dt = Math.Clamp((now - lastTicks) / 1000f, 0, 0.05f);
 		lastTicks = now;
 
-		SDL.SDL_GetWindowSize(window, out var ww, out var wh);
+		var (ww, wh) = SurfaceSize(window);
 		float Axis(SDL.SDL_GameControllerAxis a)
 		{
 			var v = SDL.SDL_GameControllerGetAxis(pad, a) / 32767f;
@@ -181,6 +194,22 @@ public static class ThorInput
 		wr.Viewport.Scroll(new OpenRA.float2(ix, iy), false);
 	}
 
+	// Ukuran permukaan render engine (mis. 1568x724 di mode Performa 60 FPS),
+	// BUKAN ukuran jendela SDL fisik (2340x1080). Engine menafsirkan event mouse
+	// dalam koordinat permukaan lalu membaginya dengan UIScale; memakai ukuran
+	// fisik membuat semua klik UI meleset sejauh rasio render (menu mati di v0.2.4).
+	static (int W, int H) SurfaceSize(IntPtr window)
+	{
+		// Renderer.Resolution = EffectiveWindowSize = permukaan / UIScale.
+		if (OpenRA.Game.Renderer is { } r && r.Resolution.Width > 0)
+		{
+			var ui = OpenRA.Game.Settings.Graphics.UIScale;
+			return ((int)Math.Round(r.Resolution.Width * ui), (int)Math.Round(r.Resolution.Height * ui));
+		}
+		SDL.SDL_GetWindowSize(window, out var ww, out var wh);
+		return (ww, wh);
+	}
+
 	static void Touch(IntPtr window)
 	{
 		if (SDL.SDL_GetNumTouchDevices() == 0)
@@ -188,7 +217,7 @@ public static class ThorInput
 
 		var dev = SDL.SDL_GetTouchDevice(0);
 		var n = SDL.SDL_GetNumTouchFingers(dev);
-		SDL.SDL_GetWindowSize(window, out var ww, out var wh);
+		var (ww, wh) = SurfaceSize(window);
 		var now = Environment.TickCount64;
 
 		(float X, float Y) Finger(int i)
@@ -343,7 +372,11 @@ public static class ThorInput
 		e.motion.x = x;
 		e.motion.y = y;
 		SDL.SDL_PushEvent(ref e);
-		SDL.SDL_WarpMouseInWindow(window, x, y);
+		// Warp memakai koordinat jendela fisik, event memakai koordinat permukaan render.
+		var (sw, sh) = SurfaceSize(window);
+		SDL.SDL_GetWindowSize(window, out var ww, out var wh);
+		if (sw > 0 && sh > 0)
+			SDL.SDL_WarpMouseInWindow(window, x * ww / sw, y * wh / sh);
 	}
 
 	static void Click(IntPtr window, uint button, bool down) => Click(window, button, down, cx, cy);

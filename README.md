@@ -126,7 +126,12 @@ Mode ini memakai spectator dan bot bawaan engine OpenRA, jadi tidak perlu file t
 Sebagai penonton seluruh map terlihat (fog dimatikan) dan zoom-out dibuka; seret 1 jari untuk
 mengikuti pertempuran.
 
-## HP satu layar, pengaturan, performa, dan FPS debug (v0.2.4)
+## HP satu layar, pengaturan, performa, dan FPS debug (v0.2.5)
+
+v0.2.5 memperbaiki menu utama yang tidak bisa diklik di v0.2.4: koordinat sentuh sekarang
+dipetakan ke permukaan render engine (bukan ukuran layar fisik), jadi ketukan akurat di semua
+mode Performa dan ukuran UI. Mode 60 FPS juga mematikan VSync dan render separuh resolusi
+supaya FPS tidak mentok di ±21-22.
 
 APK ini juga jalan di HP Android biasa (satu layar, arm64), bukan cuma AYN Thor dual-screen.
 Pengaturan di bawah ini ada di **Settings di dalam game, tab HP/Android**, dan juga di tombol
