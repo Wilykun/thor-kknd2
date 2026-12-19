@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag rilis (mis. v0.2.1-ai-vs-ai)"
+        description: "Tag rilis (mis. v0.2.3)"
         required: true
-        default: "v0.2.1-ai-vs-ai"
+        default: "v0.2.3"
   push:
     tags: ["v*"]
 permissions:
@@ -27,7 +27,18 @@ jobs:
           dotnet workload install android
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" >/dev/null
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - name: Decode persistent signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_B64" || { echo "Secret ANDROID_KEYSTORE_BASE64 belum dibuat"; exit 1; }
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/thorkknd2-release.jks"
+          chmod 600 "$RUNNER_TEMP/thorkknd2-release.jks"
       - name: Build APK
+        env:
+          REQUIRE_KEYSTORE: "1"
+          KEYSTORE: ${{ runner.temp }}/thorkknd2-release.jks
+          KEYPASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: bash thor/build-ci.sh
       - name: Verify APK
         run: |
@@ -42,5 +53,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          printf '## KKND2 Thor mode AI vs AI\n\nMenu Singleplayer -> AI vs AI: kamu penonton, semua slot diisi bot. Butuh folder game KKND2 Steam milikmu sendiri (levels, music, fmv, sekitar 560 MB), pilih lewat Choose Steam folder. APK tidak berisi file game asli.\n' > /tmp/notes.md
-          if gh release view "$TAG" >/dev/null 2>&1; then gh release upload "$TAG" dist/ThorKKND2.apk --clobber; else gh release create "$TAG" dist/ThorKKND2.apk --title "KKND2 Thor $TAG (AI vs AI)" --notes-file /tmp/notes.md; fi
+          printf '## KKND2 Thor v0.2.3 — tanda tangan tetap, update bisa ditimpa\n\nInstall ThorKKND2.apk di Android arm64. Mulai v0.2.3 semua APK ditandatangani keystore tetap yang sama, jadi update berikutnya bisa install menimpa tanpa uninstall. Khusus pindah dari v0.2.2 ke bawah uninstall dulu sekali; folder game hasil ekstrak di HP tidak ikut terhapus, tinggal pilih lagi lewat Choose Steam folder. Tetap butuh folder game KKND2 Steam milikmu sendiri (levels, music, fmv). APK tidak berisi file game asli.\n' > /tmp/notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then gh release upload "$TAG" dist/ThorKKND2.apk --clobber; else gh release create "$TAG" dist/ThorKKND2.apk --title "KKND2 Thor $TAG" --notes-file /tmp/notes.md; fi
