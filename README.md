@@ -126,6 +126,12 @@ Mode ini memakai spectator dan bot bawaan engine OpenRA, jadi tidak perlu file t
 Sebagai penonton seluruh map terlihat (fog dimatikan) dan zoom-out dibuka; seret 1 jari untuk
 mengikuti pertempuran.
 
+## Perbaikan v0.3.0
+
+- **Dropdown lobby diganti tombol siklus** — panel dropdown slot pemain crash native berulang kali di HP, jadi sekarang tidak ada panel dropdown sama sekali di lobby. **Ketuk slot pemain untuk ganti**: Open → Closed → Computer → Open. Ketuk juga berlaku untuk warna, faction, team, handicap, dan spawn (ketuk = pilihan berikutnya).
+- Nyaman satu tangan di Android horizontal (landscape): target sentuh slot lebar, label jelas, tanpa panel yang harus dijangkau.
+- Perintah slot tetap ditunda ke frame berikutnya dan dicatat di crash log.
+
 ## Perbaikan v0.2.9
 
 - **Kursor panah PC tidak muncul lagi di HP satu layar.** Penyebabnya: deteksi layar

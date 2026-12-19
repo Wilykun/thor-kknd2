@@ -711,3 +711,167 @@ diff --git a/OpenRA.Platforms.Default/Sdl2Input.cs b/OpenRA.Platforms.Default/Sd
  				{
  					SendMouse(device, handler, MouseInputEvent.Move, MouseButton.None, touchLastX, touchLastY, mods);
  					SendMouse(device, handler, MouseInputEvent.Down, MouseButton.Right, touchLastX, touchLastY, mods);
+diff --git a/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyUtils.cs b/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyUtils.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyUtils.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyUtils.cs
+@@ -107,6 +107,99 @@
+ 		}
+ 
+ 
++		// Thor v0.3.0: panel dropdown lobby crash native di HP (panel dibangun
++		// ulang oleh sync lobby di tengah klik). Semua pilihan lobby diganti
++		// tombol siklus: ketuk = pilihan berikutnya, tanpa panel sama sekali.
++		// Perintah tetap ditunda ke frame berikutnya + breadcrumb crash log.
++		static void CycleOrder(OrderManager orderManager, string order)
++		{
++			Game.ThorBreadcrumb?.Invoke($"lobby cycle: {order}");
++			Game.RunAfterTick(() => orderManager.IssueOrder(Order.Command(order)));
++		}
++
++		public static void CycleSlot(Session.Slot slot, Session.Client client,
++			OrderManager orderManager, MapPreview map)
++		{
++			// Siklus: Open -> Closed -> Computer -> Open.
++			if (client != null && client.Bot != null)
++				CycleOrder(orderManager, "slot_open " + slot.PlayerReference);
++			else if (slot.Closed)
++			{
++				var botController = orderManager.LobbyInfo.Clients.FirstOrDefault(c => c.IsAdmin);
++				var bot = slot.AllowBots ? map.PlayerActorInfo.TraitInfos<IBotInfo>().FirstOrDefault() : null;
++				if (botController != null && bot != null)
++					CycleOrder(orderManager, $"slot_bot {slot.PlayerReference} {botController.Index} {bot.Type}");
++				else
++					CycleOrder(orderManager, "slot_open " + slot.PlayerReference);
++			}
++			else if (client == null)
++				CycleOrder(orderManager, "slot_close " + slot.PlayerReference);
++			// Slot berisi manusia: ketuk tidak melakukan apa-apa (aman).
++		}
++
++		public static void CycleFaction(Session.Client client, OrderManager orderManager,
++			Dictionary<string, LobbyFaction> factions)
++		{
++			var options = factions.Where(f => f.Value.Selectable).Select(f => f.Key).ToList();
++			if (options.Count == 0)
++				return;
++
++			var next = options[(options.IndexOf(client.Faction) + 1) % options.Count];
++			if (next != client.Faction)
++				CycleOrder(orderManager, $"faction {client.Index} {next}");
++		}
++
++		public static void CycleTeam(Session.Client client, OrderManager orderManager, int teamCount)
++		{
++			var next = (client.Team + 1) % (teamCount + 1);
++			CycleOrder(orderManager, $"team {client.Index} {next}");
++		}
++
++		public static void CycleHandicap(Session.Client client, OrderManager orderManager)
++		{
++			var next = client.Handicap >= 95 ? 0 : client.Handicap + 5;
++			CycleOrder(orderManager, $"handicap {client.Index} {next}");
++		}
++
++		public static void CycleSpawn(Session.Client client, OrderManager orderManager, MapPreview map)
++		{
++			var taken = orderManager.LobbyInfo.Clients
++				.Where(c => c != client && c.SpawnPoint != 0).Select(c => c.SpawnPoint)
++				.Concat(orderManager.LobbyInfo.DisabledSpawnPoints).ToHashSet();
++			for (var i = 1; i <= map.SpawnPoints.Length + 1; i++)
++			{
++				var next = (client.SpawnPoint + i) % (map.SpawnPoints.Length + 1);
++				if (next == 0 || !taken.Contains(next))
++				{
++					Game.ThorBreadcrumb?.Invoke($"lobby cycle: spawn {client.Index} {next}");
++					Game.RunAfterTick(() => SetSpawnPoint(orderManager, client, next));
++					return;
++				}
++			}
++		}
++
++		public static void CycleColor(Session.Client client, OrderManager orderManager)
++		{
++			var palette = new[]
++			{
++				Color.FromArgb(255, 255, 0, 0), Color.FromArgb(255, 0, 0, 255),
++				Color.FromArgb(255, 0, 255, 0), Color.FromArgb(255, 255, 255, 0),
++				Color.FromArgb(255, 255, 128, 0), Color.FromArgb(255, 255, 0, 255),
++				Color.FromArgb(255, 0, 255, 255), Color.FromArgb(255, 255, 255, 255)
++			};
++			var used = orderManager.LobbyInfo.Clients.Where(c => c != client).Select(c => c.Color).ToHashSet();
++			var start = Array.IndexOf(palette, client.Color);
++			for (var i = 1; i <= palette.Length; i++)
++			{
++				var next = palette[(start + i + palette.Length) % palette.Length];
++				if (!used.Contains(next))
++				{
++					CycleOrder(orderManager, $"color {client.Index} {next}");
++					return;
++				}
++			}
++		}
++
+ 		public static void ShowPlayerActionDropDown(DropDownButtonWidget dropdown,
+ 			Session.Client c, OrderManager orderManager, Widget lobby, Action before, Action after)
+ 		{
+@@ -479,7 +572,7 @@
+ 			var closed = modData.Translation.GetString(Closed);
+ 			var open = modData.Translation.GetString(Open);
+ 			slot.GetText = () => truncated.Update(c != null ? c.Name : s.Closed ? closed : open);
+-			slot.OnMouseDown = _ => ShowSlotDropDown(slot, s, c, orderManager, map, modData);
++			slot.OnMouseDown = _ => CycleSlot(s, c, orderManager, map);
+ 
+ 			// Ensure Name selector (if present) is hidden
+ 			HideChildWidget(parent, "NAME");
+@@ -561,7 +654,7 @@
+ 		{
+ 			var color = parent.Get<DropDownButtonWidget>("COLOR");
+ 			color.IsDisabled = () => (s != null && s.LockColor) || orderManager.LocalClient.IsReady;
+-			color.OnMouseDown = _ => ShowColorDropDown(color, c, orderManager, worldRenderer, colorManager);
++			color.OnMouseDown = _ => CycleColor(c, orderManager);
+ 
+ 			SetupColorWidget(color, c);
+ 		}
+@@ -577,7 +670,7 @@
+ 		{
+ 			var dropdown = parent.Get<DropDownButtonWidget>("FACTION");
+ 			dropdown.IsDisabled = () => s.LockFaction || orderManager.LocalClient.IsReady;
+-			dropdown.OnMouseDown = _ => ShowFactionDropDown(dropdown, c, orderManager, factions);
++			dropdown.OnMouseDown = _ => CycleFaction(c, orderManager, factions);
+ 
+ 			var tooltip = SplitOnFirstToken(factions[c.Faction].Description);
+ 			dropdown.GetTooltipText = () => tooltip.First;
+@@ -604,7 +697,7 @@
+ 			var dropdown = parent.Get<DropDownButtonWidget>("TEAM_DROPDOWN");
+ 			dropdown.IsVisible = () => true;
+ 			dropdown.IsDisabled = () => s.LockTeam || orderManager.LocalClient.IsReady;
+-			dropdown.OnMouseDown = _ => ShowTeamDropDown(dropdown, c, orderManager, map.PlayerCount);
++			dropdown.OnMouseDown = _ => CycleTeam(c, orderManager, map.PlayerCount);
+ 			dropdown.GetText = () => (c.Team == 0) ? "-" : c.Team.ToString();
+ 
+ 			HideChildWidget(parent, "TEAM");
+@@ -623,7 +716,7 @@
+ 			var dropdown = parent.Get<DropDownButtonWidget>("HANDICAP_DROPDOWN");
+ 			dropdown.IsVisible = () => true;
+ 			dropdown.IsDisabled = () => s.LockHandicap || orderManager.LocalClient.IsReady;
+-			dropdown.OnMouseDown = _ => ShowHandicapDropDown(dropdown, c, orderManager);
++			dropdown.OnMouseDown = _ => CycleHandicap(c, orderManager);
+ 
+ 			var handicapLabel = new CachedTransform<int, string>(h => $"{h}%");
+ 			dropdown.GetText = () => handicapLabel.Update(c.Handicap);
+@@ -646,14 +739,7 @@
+ 			var dropdown = parent.Get<DropDownButtonWidget>("SPAWN_DROPDOWN");
+ 			dropdown.IsVisible = () => true;
+ 			dropdown.IsDisabled = () => s.LockSpawn || orderManager.LocalClient.IsReady;
+-			dropdown.OnMouseDown = _ =>
+-			{
+-				var spawnPoints = Enumerable.Range(0, map.SpawnPoints.Length + 1).Except(
+-					orderManager.LobbyInfo.Clients.Where(
+-					client => client != c && client.SpawnPoint != 0).Select(client => client.SpawnPoint))
+-					.Except(orderManager.LobbyInfo.DisabledSpawnPoints);
+-				ShowSpawnDropDown(dropdown, c, orderManager, spawnPoints);
+-			};
++			dropdown.OnMouseDown = _ => CycleSpawn(c, orderManager, map);
+ 			dropdown.GetText = () => (c.SpawnPoint == 0) ? "-" : Convert.ToChar('A' - 1 + c.SpawnPoint).ToString();
+ 
+ 			HideChildWidget(parent, "SPAWN");
