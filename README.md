@@ -91,6 +91,10 @@ Screenshot: AYN Thor, dirender dari salinan Steam milik penulisnya sendiri.
      `Android/data/com.droiddeck.launcher/files/steam/steamapps/common/KKND 2 Krossfire`
      memakai PC lewat USB ke folder biasa.
 3. **Install APK** dari [release terbaru](../../releases/latest).
+   Mulai **v0.2.3** semua APK ditandatangani keystore tetap yang sama, jadi update berikutnya
+   bisa **install menimpa** versi lama tanpa uninstall. Khusus pindah dari v0.2.2 ke bawah
+   (tanda tangan build lama beda-beda) uninstall dulu **sekali**; folder game hasil ekstrak
+   di HP tidak ikut terhapus, tinggal pilih lagi lewat **Choose Steam folder**.
 4. **Pertama kali dibuka:** ketuk **Choose Steam folder**, pilih `KKND 2 Krossfire` → *Use this folder* →
    *Allow*. Sekitar 560 MB disalin ke folder aplikasi (kartu SD kalau ada) dan 15 map dibuat.
 5. **Main:** Singleplayer → Skirmish, tambahkan pemain komputer, Start Game. Ketuk **Deploy** di deck

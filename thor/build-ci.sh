@@ -41,10 +41,14 @@ for m in os.listdir(f'{src}/mods'):
 z.close()
 PY
 
-# signing: use $KEYSTORE if given, else generate a throwaway one (CI builds are
-# signed with a different key than the author's releases: uninstall the old
-# version first if Android refuses the update).
+# signing: releases MUST use the persistent keystore (GitHub Actions secret
+# ANDROID_KEYSTORE_BASE64 + ANDROID_KEYSTORE_PASSWORD) so every APK has the
+# same signature and can install over the previous version. A throwaway key
+# is only generated for local test builds when REQUIRE_KEYSTORE is unset.
 KEYSTORE=${KEYSTORE:-$OUT/ci-signing.jks}; KEYPASS=${KEYPASS:-thorkknd2-ci}
+if [ -n "${REQUIRE_KEYSTORE:-}" ] && [ ! -f "$KEYSTORE" ]; then
+  echo "ERROR: REQUIRE_KEYSTORE set but keystore not found: $KEYSTORE" >&2; exit 1
+fi
 if [ ! -f "$KEYSTORE" ]; then
   keytool -genkeypair -keystore "$KEYSTORE" -alias thorkknd2 -keyalg RSA -keysize 2048 \
     -validity 10000 -storepass "$KEYPASS" -keypass "$KEYPASS" \
