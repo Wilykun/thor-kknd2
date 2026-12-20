@@ -22,7 +22,12 @@ using Traits;
 
 public class RadarWidget : Widget
 {
-	private const int Scale = 2;
+	// Thor v0.3.6: skala minimap menyesuaikan ukuran map supaya pas di
+	// layar landscape HP (logis 1300x600 di 2340x1080): tinggi maks 240,
+	// lebar maks 320, tidak menutupi sidebar/overlay dan tidak kepotong.
+	private int Scale => Math.Clamp(
+		Math.Min(240 / Math.Max(1, this.ingameUi.World.Map.MapSize.Y),
+			320 / Math.Max(1, this.ingameUi.World.Map.MapSize.X)), 1, 3);
 
 	private readonly IngameUiWidget ingameUi;
 
@@ -72,9 +77,9 @@ public class RadarWidget : Widget
 	{
 		this.Bounds = new(
 			0,
-			Game.Renderer.Resolution.Height - this.ingameUi.World.Map.MapSize.Y * RadarWidget.Scale,
-			this.ingameUi.World.Map.MapSize.X * RadarWidget.Scale,
-			this.ingameUi.World.Map.MapSize.Y * RadarWidget.Scale
+			Game.Renderer.Resolution.Height - this.ingameUi.World.Map.MapSize.Y * this.Scale,
+			this.ingameUi.World.Map.MapSize.X * this.Scale,
+			this.ingameUi.World.Map.MapSize.Y * this.Scale
 		);
 	}
 
@@ -121,7 +126,7 @@ public class RadarWidget : Widget
 	public override string GetCursor(int2 pos)
 	{
 		var cell =
-			new MPos((pos.X - this.RenderBounds.X) / RadarWidget.Scale, (pos.Y - this.RenderBounds.Y) / RadarWidget.Scale).ToCPos(this.ingameUi.World.Map);
+			new MPos((pos.X - this.RenderBounds.X) / this.Scale, (pos.Y - this.RenderBounds.Y) / this.Scale).ToCPos(this.ingameUi.World.Map);
 
 		var worldPixel = this.ingameUi.WorldRenderer.ScreenPxPosition(this.ingameUi.World.Map.CenterOfCell(cell));
 		var location = this.ingameUi.WorldRenderer.Viewport.WorldToViewPx(worldPixel);
@@ -134,14 +139,21 @@ public class RadarWidget : Widget
 	public override bool HandleMouseInput(MouseInput mi)
 	{
 		var cell =
-			new MPos((mi.Location.X - this.RenderBounds.X) / RadarWidget.Scale, (mi.Location.Y - this.RenderBounds.Y) / RadarWidget.Scale).ToCPos(
+			new MPos((mi.Location.X - this.RenderBounds.X) / this.Scale, (mi.Location.Y - this.RenderBounds.Y) / this.Scale).ToCPos(
 				this.ingameUi.World.Map
 			);
 
 		var pos = this.ingameUi.World.Map.CenterOfCell(cell);
 
-		if (mi.Event is MouseInputEvent.Down or MouseInputEvent.Move && mi.Button == Game.Settings.Game.MouseButtonPreference.Cancel)
+		// Thor v0.3.6: ketuk minimap sekali (1 jari / klik kiri) langsung
+		// kamera pindah ke titik itu, seret di minimap kamera mengikuti.
+		// Sebelumnya kamera hanya pindah dengan tombol Cancel (klik
+		// kanan = ketuk 2 jari di HP). Berlaku penonton dan bermain.
+		if (mi.Event is MouseInputEvent.Down or MouseInputEvent.Move)
+		{
 			this.ingameUi.WorldRenderer.Viewport.Center(pos);
+			return true;
+		}
 
 		if (mi.Event != MouseInputEvent.Down || mi.Button != Game.Settings.Game.MouseButtonPreference.Action)
 			return true;
@@ -163,22 +175,26 @@ public class RadarWidget : Widget
 
 	public override void Draw()
 	{
+		// Thor v0.3.6: terbitkan batas minimap untuk jalur sentuh
+		// (ketuk 1 jari pindah kamera, seret mengikuti).
+		Game.ThorMinimapBounds = this.RenderBounds;
+
 		this.UpdateShroud();
 
 		WidgetUtils.FillRectWithColor(
 			new(
-				this.RenderBounds.X - RadarWidget.Scale,
-				this.RenderBounds.Y - RadarWidget.Scale,
-				this.RenderBounds.Width + RadarWidget.Scale * 2,
-				this.RenderBounds.Height + RadarWidget.Scale * 2
+				this.RenderBounds.X - this.Scale,
+				this.RenderBounds.Y - this.Scale,
+				this.RenderBounds.Width + this.Scale * 2,
+				this.RenderBounds.Height + this.Scale * 2
 			),
 			Color.White
 		);
 
 		this.radarSheet.CommitBufferedData();
 
-		Game.Renderer.RgbaSpriteRenderer.DrawSprite(this.terrainSprite, new int2(this.RenderBounds.X, this.RenderBounds.Y), RadarWidget.Scale);
-		Game.Renderer.RgbaSpriteRenderer.DrawSprite(this.shroudSprite, new int2(this.RenderBounds.X, this.RenderBounds.Y), RadarWidget.Scale);
+		Game.Renderer.RgbaSpriteRenderer.DrawSprite(this.terrainSprite, new int2(this.RenderBounds.X, this.RenderBounds.Y), this.Scale);
+		Game.Renderer.RgbaSpriteRenderer.DrawSprite(this.shroudSprite, new int2(this.RenderBounds.X, this.RenderBounds.Y), this.Scale);
 
 		var cells = new List<(CPos, Color)>();
 
@@ -211,7 +227,7 @@ public class RadarWidget : Widget
 				var color = this.useStanceColor ? Color.FromArgb(e.Actor.Owner.PlayerRelationshipColor(e.Actor).ToArgb()) : e.Actor.Owner.Color;
 
 				WidgetUtils.FillRectWithColor(
-					new(this.RenderBounds.X + pos.U * RadarWidget.Scale, this.RenderBounds.Y + pos.V * RadarWidget.Scale, RadarWidget.Scale, RadarWidget.Scale),
+					new(this.RenderBounds.X + pos.U * this.Scale, this.RenderBounds.Y + pos.V * this.Scale, this.Scale, this.Scale),
 					color
 				);
 			}
@@ -220,9 +236,9 @@ public class RadarWidget : Widget
 		Game.Renderer.EnableScissor(this.RenderBounds);
 
 		Game.Renderer.RgbaColorRenderer.DrawRect(
-			new int2(this.RenderBounds.X, this.RenderBounds.Y) + this.ingameUi.WorldRenderer.Viewport.TopLeft / 32 * RadarWidget.Scale,
-			new int2(this.RenderBounds.X, this.RenderBounds.Y) + this.ingameUi.WorldRenderer.Viewport.BottomRight / 32 * RadarWidget.Scale,
-			RadarWidget.Scale,
+			new int2(this.RenderBounds.X, this.RenderBounds.Y) + this.ingameUi.WorldRenderer.Viewport.TopLeft / 32 * this.Scale,
+			new int2(this.RenderBounds.X, this.RenderBounds.Y) + this.ingameUi.WorldRenderer.Viewport.BottomRight / 32 * this.Scale,
+			this.Scale,
 			Color.White
 		);
 
@@ -233,7 +249,7 @@ public class RadarWidget : Widget
 
 			var center = this.ingameUi.World.Map.CellContaining(ping.Position).ToMPos(this.ingameUi.World.Map.Grid.Type);
 
-			var points = ping.Points(new int2(this.RenderBounds.X + center.U * RadarWidget.Scale, this.RenderBounds.Y + center.V * RadarWidget.Scale))
+			var points = ping.Points(new int2(this.RenderBounds.X + center.U * this.Scale, this.RenderBounds.Y + center.V * this.Scale))
 				.ToArray();
 
 			Game.Renderer.RgbaColorRenderer.DrawPolygon(points, 2, ping.Color);

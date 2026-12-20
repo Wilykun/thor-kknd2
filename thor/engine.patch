@@ -1882,3 +1882,281 @@ diff --git a/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyUtils.cs b/OpenRA.Mods.
  				Align = TextAlign.Center,
  				Font = "Bold",
  				GetText = () => "Tutup"
+--- a/OpenRA.Game/Game.cs
++++ b/OpenRA.Game/Game.cs
+@@ -698,6 +698,11 @@
+ 		public static bool ThorSpectator =>
+ 			ThorInRegularWorld && worldRenderer.World.LocalPlayer == null;
+ 
++		/// Thor v0.3.6: batas logis minimap (diisi RadarWidget tiap Draw).
++		/// Sentuh yang mulai di minimap diteruskan sebagai klik kiri tahan
++		/// supaya ketuk 1 jari memindah kamera dan seret mengikutinya,
++		/// bukan pan kamera biasa.
++		public static Rectangle ThorMinimapBounds;
+ 
+ 		/// Thor: geser kamera dari seret sentuh (delta piksel permukaan render).
+ 		public static void ThorPanCamera(float dx, float dy)
+--- a/OpenRA.Platforms.Default/Sdl2Input.cs
++++ b/OpenRA.Platforms.Default/Sdl2Input.cs
+@@ -69,7 +69,7 @@
+ 		// seret = klik kiri tahan, cubit 2 jari = zoom + geser, ketuk 2 jari
+ 		// = klik kanan. Koordinat jari SDL ternormalisasi 0-1 terhadap jendela;
+ 		// dikalikan SurfaceSize lalu EventPosition mengubahnya ke logis UI.
+-		enum TouchState { Idle, PendingTap, Pan, Select, Gesture, WaitRelease }
++		enum TouchState { Idle, PendingTap, Pan, Select, Gesture, WaitRelease, Minimap }
+ 
+ 		readonly Dictionary<long, (float X, float Y)> fingers = new Dictionary<long, (float, float)>();
+ 		TouchState touchState;
+@@ -110,11 +110,19 @@
+ 				fingers[id] = (x, y);
+ 				if (fingers.Count == 1)
+ 				{
+-					touchState = TouchState.PendingTap;
+ 					touchStartTime = e.tfinger.timestamp;
+ 					touchStartX = touchLastX = x;
+ 					touchStartY = touchLastY = y;
+-					SendMouse(device, handler, MouseInputEvent.Move, MouseButton.None, x, y, mods);
++
++					// Thor v0.3.6: sentuh mulai di minimap = klik kiri
++					// tahan langsung (kamera pindah saat ketuk, seret
++					// mengikuti), bukan PendingTap/pan.
++					var logical = EventPosition(device, (int)x, (int)y);
++					if (Game.ThorInRegularWorld && Game.ThorMinimapBounds.Contains(logical.X, logical.Y))
++					{
++						touchState = TouchState.Minimap;
++						SendMouse(device, handler, MouseInputEvent.Down, MouseButton.Left, x, y, mods);
++					}
+ 					else
+ 					{
+ 						touchState = TouchState.PendingTap;
+@@ -190,6 +198,12 @@
+ 							touchLastY = y;
+ 						}
+ 					}
++					else if (touchState == TouchState.Minimap)
++					{
++						touchLastX = x;
++						touchLastY = y;
++						SendMouse(device, handler, MouseInputEvent.Move, MouseButton.Left, x, y, mods);
++					}
+ 					else if (touchState == TouchState.Pan)
+ 					{
+ 						Game.ThorPanCamera(touchLastX - x, touchLastY - y);
+@@ -225,7 +239,7 @@
+ 				SendMouse(device, handler, MouseInputEvent.Up, MouseButton.Left, touchStartX, touchStartY, mods);
+ 				touchState = TouchState.Idle;
+ 			}
+-			else if (touchState == TouchState.Select && fingers.Count == 0)
++			else if ((touchState == TouchState.Select || touchState == TouchState.Minimap) && fingers.Count == 0)
+ 			{
+ 				SendMouse(device, handler, MouseInputEvent.Up, MouseButton.Left, x, y, mods);
+ 				touchState = TouchState.Idle;
+--- a/OpenRA.Game/Sound/Sound.cs
++++ b/OpenRA.Game/Sound/Sound.cs
+@@ -106,6 +106,39 @@
+ 			return soundEngine.AvailableDevices();
+ 		}
+ 
++		// Thor v0.3.6: posisi kamera terakhir untuk gerbang zona suara.
++		WPos listenerPosition;
++		bool hasListenerPosition;
++
++		public void SetListenerPosition(WPos position)
++		{
++			listenerPosition = position;
++			hasListenerPosition = true;
++			soundEngine.SetListenerPosition(position);
++		}
++
++		// Thor v0.3.6: suara dunia posisional hanya dari zona kamera.
++		// Jangkauan OpenAL bawaan (max ~133 sel) membuat tembakan dan
++		// suara karakter terdengar di mana-mana semap. Di dalam ~14 sel
++		// dari tengah kamera volume penuh, meredam sampai hilang di
++		// ~30 sel (di luar layar landscape). Pengumuman/UI/musik
++		// head-relative tidak terpengaruh.
++		float ZoneVolume(WPos pos)
++		{
++			if (!hasListenerPosition)
++				return 1f;
++
++			var dist = (pos - listenerPosition).Length;
++			const int Full = 14336; // ~14 sel
++			const int Silent = 30720; // ~30 sel
++			if (dist <= Full)
++				return 1f;
++			if (dist >= Silent)
++				return 0f;
++
++			return 1f - (float)(dist - Full) / (Silent - Full);
++		}
++
+ 		ISound Play(SoundType type, Player player, string name, bool headRelative, WPos pos, float volumeModifier = 1f, bool loop = false)
+ 		{
+ 			if (string.IsNullOrEmpty(name) || DisableAllSounds || (DisableWorldSounds && type == SoundType.World))
+@@ -116,9 +149,14 @@
+ 			if (player != null && player.World.LocalPlayer != null && player != player.World.LocalPlayer)
+ 				return null;
+ 
++			// Thor v0.3.6: gerbang zona kamera untuk suara posisional.
++			var zone = headRelative ? 1f : ZoneVolume(pos);
++			if (zone <= 0f)
++				return null;
++
+ 			return soundEngine.Play2D(sounds[name],
+ 				loop, headRelative, pos,
+-				InternalSoundVolume * volumeModifier, true);
++				InternalSoundVolume * volumeModifier * zone, true);
+ 		}
+ 
+ 		public void StopAudio()
+@@ -400,7 +438,13 @@
+ 			{
+ 				ISound PlaySound()
+ 				{
+-					var volume = InternalSoundVolume * volumeModifier * pool.VolumeModifier;
++					// Thor v0.3.6: suara unit posisional ikut zona kamera;
++					// pengumuman faksi (voicedActor null, relative) tetap jelas.
++					var zone = relative ? 1f : ZoneVolume(pos);
++					if (zone <= 0f)
++						return null;
++
++					var volume = InternalSoundVolume * volumeModifier * pool.VolumeModifier * zone;
+ 					return soundEngine.Play2D(sounds[name], false, relative, pos, volume, attenuateVolume);
+ 				}
+ 
+--- a/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyLogic.cs
+@@ -66,6 +66,7 @@
+ 		readonly int aiVsAi; // Thor: 0 normal, 1 AI vs AI penonton, 2 Saya + AI vs AI
+ 		bool aiVsAiFilled;
+ 		readonly List<string> thorTeamAiSlots = new List<string>();
++		bool thorOptionsConfirmed; // Thor v0.3.6: opsi Settings terkonfirmasi di LobbyInfo
+ 		int thorTeamAiAllies;
+ 		bool disableTeamChat;
+ 		bool insufficientPlayerSpawns;
+@@ -681,6 +682,33 @@
+ 			if (orderManager.LocalClient == null)
+ 				return;
+ 
++			// Thor v0.3.6: mode Cepat + Uang Tak Terbatas dari Settings
++			// diterapkan ulang tiap sync sampai LobbyInfo benar-benar
++			// menunjukkan nilai itu. Sekali kirim di UpdateCurrentMap
++			// bisa hilang (order tiba sebelum server selesai memuat
++			// pengaturan map -> ditolak sebagai konfigurasi tidak
++			// valid), dan sesudah itu tidak ada yang mengirim ulang,
++			// jadi opsi tidak pernah hidup di pertandingan. Sesudah
++			// terkonfirmasi berhenti, supaya perubahan manual di tab
++			// Options lobby tetap berlaku.
++			if (!thorOptionsConfirmed && skirmishMode && orderManager.LocalClient.IsAdmin)
++			{
++				var gs = orderManager.LobbyInfo.GlobalSettings;
++				var fastOk = gs.OptionOrDefault("ThorFastMode", "100") == Game.ThorFastMode;
++				var moneyOk = gs.OptionOrDefault("ThorUnlimitedMoney", "off") == Game.ThorUnlimitedMoney;
++				if (fastOk && moneyOk)
++				{
++					thorOptionsConfirmed = true;
++					Game.ThorBreadcrumb?.Invoke($"opsi Thor terkonfirmasi: Cepat={Game.ThorFastMode} Uang={Game.ThorUnlimitedMoney}");
++				}
++				else
++				{
++					if (!fastOk)
++						orderManager.IssueOrder(Order.Command($"option ThorFastMode {Game.ThorFastMode}"));
++					if (!moneyOk)
++						orderManager.IssueOrder(Order.Command($"option ThorUnlimitedMoney {Game.ThorUnlimitedMoney}"));
++				}
++			}
+ 
+ 			// Thor v0.3.2 Saya + AI vs AI: sesudah bot terisi (sync),
+ 			// atur tim bot: sebagian tim 1 (kawan), sisanya tim 2 (lawan).
+--- a/mods/common/chrome/lobby.yaml
++++ b/mods/common/chrome/lobby.yaml
+@@ -23,9 +23,9 @@
+ 			Height: 250
+ 		DropDownButton@SLOTS_DROPDOWNBUTTON:
+ 			X: 20
+-			Y: 291
++			Y: 283
+ 			Width: 185
+-			Height: 25
++			Height: 38
+ 			Font: Bold
+ 			Text: Slot Admin
+ 		Container@SKIRMISH_TABS:
+@@ -92,9 +92,9 @@
+ 			Height: 219
+ 		Button@CHANGEMAP_BUTTON:
+ 			X: PARENT_RIGHT - WIDTH - 20
+-			Y: 291
++			Y: 283
+ 			Width: 174
+-			Height: 25
++			Height: 38
+ 			Text: Change Map
+ 			Font: Bold
+ 		Container@LOBBYCHAT:
+@@ -123,17 +123,17 @@
+ 					Width: PARENT_RIGHT - 260 - 55
+ 					Height: 25
+ 		Button@START_GAME_BUTTON:
+-			X: PARENT_RIGHT - WIDTH - 150
+-			Y: PARENT_BOTTOM - HEIGHT - 20
+-			Width: 120
+-			Height: 25
++			X: PARENT_RIGHT - WIDTH - 180
++			Y: PARENT_BOTTOM - HEIGHT - 14
++			Width: 150
++			Height: 40
+ 			Text: Start Game
+ 			Font: Bold
+ 		Button@DISCONNECT_BUTTON:
+ 			X: PARENT_RIGHT - WIDTH - 20
+-			Y: PARENT_BOTTOM - HEIGHT - 20
+-			Width: 120
+-			Height: 25
++			Y: PARENT_BOTTOM - HEIGHT - 14
++			Width: 150
++			Height: 40
+ 			Text: Leave Game
+ 			Font: Bold
+ 		Container@FACTION_DROPDOWN_PANEL_ROOT:
+--- a/OpenRA.Game/Game.cs
++++ b/OpenRA.Game/Game.cs
+@@ -693,10 +693,15 @@
+ 		public static bool ThorInRegularWorld =>
+ 			worldRenderer != null && worldRenderer.World.Type == WorldType.Regular;
+ 
+-		/// Thor v0.3.4: penonton (AI vs AI) — LocalPlayer null. Seret 1 jari
+-		/// murni geser kamera, tanpa kotak seleksi sama sekali.
++		/// Thor v0.3.4: penonton (AI vs AI). Seret 1 jari murni geser
++		/// kamera, tanpa kotak seleksi sama sekali.
++		/// Thor v0.3.6: LocalPlayer penonton BUKAN null — pemain
++		/// spectator sungguhan dengan Spectating=true. Cek null saja
++		/// membuat tahan lama/seret pelan di AI vs AI tetap memunculkan
++		/// kotak seleksi putih saat scroll.
+ 		public static bool ThorSpectator =>
+-			ThorInRegularWorld && worldRenderer.World.LocalPlayer == null;
++			ThorInRegularWorld && (worldRenderer.World.LocalPlayer == null
++				|| worldRenderer.World.LocalPlayer.Spectating);
+ 
+ 		/// Thor v0.3.6: batas logis minimap (diisi RadarWidget tiap Draw).
+ 		/// Sentuh yang mulai di minimap diteruskan sebagai klik kiri tahan
+--- a/OpenRA.Game/Sound/Sound.cs
++++ b/OpenRA.Game/Sound/Sound.cs
+@@ -146,7 +146,7 @@
+ 
+ 			// Thor v0.3.4: penonton (LocalPlayer null, AI vs AI) mendengar
+ 			// suara unit/pengumuman faksi semua bot; sebelumnya dibuang.
+-			if (player != null && player.World.LocalPlayer != null && player != player.World.LocalPlayer)
++			if (player != null && player.World.LocalPlayer != null && !player.World.LocalPlayer.Spectating && player != player.World.LocalPlayer)
+ 				return null;
+ 
+ 			// Thor v0.3.6: gerbang zona kamera untuk suara posisional.
+@@ -434,7 +434,7 @@
+ 			var name = prefix + clip + suffix;
+ 			var actorId = voicedActor != null && voicedActor.World.Selection.Contains(voicedActor) ? 0 : id;
+ 
+-			if (!string.IsNullOrEmpty(name) && (p == null || p.World.LocalPlayer == null || p == p.World.LocalPlayer))
++			if (!string.IsNullOrEmpty(name) && (p == null || p.World.LocalPlayer == null || p.World.LocalPlayer.Spectating || p == p.World.LocalPlayer))
+ 			{
+ 				ISound PlaySound()
+ 				{

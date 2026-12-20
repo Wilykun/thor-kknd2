@@ -62,7 +62,7 @@ public class ThorFastProductionInfo : TraitInfo<ThorFastProduction>, IProduction
 	int IProductionTimeModifierInfo.GetProductionTimeModifier(TechTree techTree, string queue)
 	{
 		var value = techTree.Owner.PlayerActor.World.LobbyInfo.GlobalSettings
-			.OptionOrDefault(ThorFastModeOptionInfo.Id, "100");
+			.OptionOrDefault(ThorFastModeOptionInfo.Id, ThorGameSettings.FastMode);
 		return int.TryParse(value, out var percent) ? Math.Clamp(percent, 10, 100) : 100;
 	}
 }
@@ -117,7 +117,7 @@ public class ThorUnlimitedMoney : ITick
 	public ThorUnlimitedMoney(ActorInitializer init)
 	{
 		enabled = init.Self.World.LobbyInfo.GlobalSettings
-			.OptionOrDefault(ThorUnlimitedMoneyOptionInfo.Id, "off") == "on";
+			.OptionOrDefault(ThorUnlimitedMoneyOptionInfo.Id, ThorGameSettings.UnlimitedMoney) == "on";
 
 		// PlayerResources belum tentu sudah dibuat saat trait ini
 		// dikonstruksi (urutan trait di yaml) — ambil malas di Tick.

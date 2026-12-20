@@ -126,6 +126,34 @@ Mode ini memakai spectator dan bot bawaan engine OpenRA, jadi tidak perlu file t
 Sebagai penonton seluruh map terlihat (fog dimatikan) dan zoom-out dibuka; seret 1 jari untuk
 mengikuti pertempuran.
 
+## Perbaikan v0.3.6
+
+- **AI menghancurkan bangunan musuh**: unit bot yang sudah dekat bangunan musuh
+  langsung menyerangnya sampai hancur, tidak diam menunggu di sampingnya.
+  Gelombang serangan juga menarget bangunan musuh langsung.
+- **AI membagi pasukan sesuai konteks dan kesulitan**: musuh datang, sebagian
+  pasukan menembak musuh yang datang dan sebagian tetap menghancurkan
+  bangunan. Mudah sederhana, Normal sepertiga bertahan, Sulit separuh
+  bertahan dan separuh menyerang bangunan.
+- **Suara sesuai zona kamera**: suara tembakan dan karakter per faksi hanya
+  terdengar dari area di sekitar kamera (penuh di layar, meredam di luar
+  layar, hilang jauh di luar zona). Pengumuman faksi dan musik tetap jelas.
+- **Mode Cepat + Uang Tak Terbatas benar-benar hidup**: opsi dari Pengaturan
+  diterapkan ulang sampai terkonfirmasi di lobby (sebelumnya bisa hilang
+  sebelum server siap, jadi hitungan detik bangunan/upgrade tidak berubah
+  dan kas tidak penuh). Cepat = waktu separuh, Sangat Cepat = seperempat.
+- **Scroll AI vs AI tanpa kotak seleksi**: geser kamera di penonton tidak
+  memunculkan kotak putih sama sekali (deteksi penonton diperbaiki),
+  kamera mengikuti jari realtime.
+- **Minimap 1 jari**: ketuk minimap di pojok sekali, kamera langsung pindah
+  ke titik itu; seret di minimap, kamera mengikuti. Berlaku saat menonton
+  AI vs AI dan saat bermain.
+- **UI pas layar Android landscape 2340×1080**: menu, lobby, Pengaturan,
+  panel pilihan, minimap, dan sidebar besar jelas, tidak kepotong dan tidak
+  tumpang tindih (skala minimap menyesuaikan ukuran map). Tombol besar,
+  label terbaca, kontras jelas, mudah disentuh satu tangan (Start Game,
+  Leave Game, Change Map, Slot Admin diperbesar).
+
 ## Perbaikan v0.3.5
 
 - **Crash saat membuka game diperbaiki**: baris Uang Tak Terbatas di halaman

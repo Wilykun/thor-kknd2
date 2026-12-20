@@ -18,6 +18,7 @@ using JetBrains.Annotations;
 using LobbyOptions;
 using OpenRA.Traits;
 using Orders;
+using OpenRA.Mods.OpenKrush.Thor;
 
 [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
 [Desc("Research mechanism, attach to the actor which can research.")]
@@ -75,7 +76,7 @@ public class Researches : ConditionalTrait<ResearchesInfo>, IIssueOrder, IResolv
 		this.timeFactor = init.Self.World.WorldActor.TraitOrDefault<ResearchDuration>().Duration;
 
 		// Thor v0.3.2: mode Cepat juga mempercepat upgrade/riset.
-		if (int.TryParse(init.Self.World.LobbyInfo.GlobalSettings.OptionOrDefault("ThorFastMode", "100"), out var fastPercent))
+		if (int.TryParse(init.Self.World.LobbyInfo.GlobalSettings.OptionOrDefault("ThorFastMode", ThorGameSettings.FastMode), out var fastPercent))
 			this.timeFactor = Math.Max(1, this.timeFactor * Math.Clamp(fastPercent, 10, 100) / 100);
 	}
 
