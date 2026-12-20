@@ -1643,3 +1643,18 @@ diff --git a/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyUtils.cs b/OpenRA.Mods.
  
  			// Ensure Name selector (if present) is hidden
  			HideChildWidget(parent, "NAME");
+--- a/OpenRA.Mods.Common/Widgets/DropDownButtonWidget.cs
++++ b/OpenRA.Mods.Common/Widgets/DropDownButtonWidget.cs
+@@ -181,7 +181,11 @@
+ 			if (choices.Count == 0)
+ 				return;
+ 
+-			var root = Ui.Root.Bounds;
++			// Thor v0.3.3: Ui.Root adalah ContainerWidget dengan Bounds
++			// kosong (0,0,0,0) — panel v0.3.2 dibuat berukuran negatif
++			// sehingga tidak pernah muncul di layar. Ukuran layar logis
++			// yang benar adalah Renderer.Resolution (seperti AttachPanel).
++			var root = new Rectangle(0, 0, Game.Renderer.Resolution.Width, Game.Renderer.Resolution.Height);
+ 			var panelW = Math.Min(560, root.Width - 32);
+ 			var itemH = 46;
+ 			var panelH = Math.Min(root.Height - 32, 56 + choices.Count * (itemH + 4) + 64);

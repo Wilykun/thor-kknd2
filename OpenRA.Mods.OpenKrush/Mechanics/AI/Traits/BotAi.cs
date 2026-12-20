@@ -66,6 +66,7 @@ public class BotAi : IBotTick
 		public readonly WPos Origin;
 		public readonly List<OilPatchData> OilPatches = new();
 		public bool Claimed;
+		public bool AllyClaimed;
 		public Actor? MobileBase;
 
 		public Sector(WPos origin)
@@ -147,9 +148,19 @@ public class BotAi : IBotTick
 			.GroupBy(actor => this.sectors.MinBy(sector => (sector.Origin - actor.CenterPosition).Length))
 			.ToDictionary(e => e.Key, e => e);
 
+		// Thor v0.3.3: sektor kawan satu tim (pemain manusia di mode
+		// Saya + AI vs AI) ditandai terpisah. Sebelumnya sektor pemain
+		// terbaca "kosong" bagi bot kawan, mobile base-nya dikirim ke
+		// sana dan diam — tidak bangun/produksi/menyerang membantu.
+		var allySectors = this.world.ActorsHavingTrait<ProvidesPrerequisite>()
+			.Where(actor => bot.Player.RelationshipWith(actor.Owner) == PlayerRelationship.Ally)
+			.Select(actor => this.sectors.MinBy(sector => (sector.Origin - actor.CenterPosition).Length))
+			.ToHashSet();
+
 		foreach (var sector in this.sectors)
 		{
 			sector.Claimed = buildingsInSectors.ContainsKey(sector);
+			sector.AllyClaimed = allySectors.Contains(sector);
 
 			foreach (var oilPatch in sector.OilPatches.ToArray())
 			{
@@ -202,7 +213,7 @@ public class BotAi : IBotTick
 			if (this.sectors.Any(sector => mobileBase == sector.MobileBase))
 				continue;
 
-			var sector = this.sectors.Where(s => s is { Claimed: false, MobileBase: null }).MinByOrDefault(s => (s.Origin - mobileBase.CenterPosition).Length);
+			var sector = this.sectors.Where(s => s is { Claimed: false, AllyClaimed: false, MobileBase: null }).MinByOrDefault(s => (s.Origin - mobileBase.CenterPosition).Length);
 
 			if (sector == null)
 				break;
@@ -431,7 +442,11 @@ public class BotAi : IBotTick
 	private void Attack(IBot bot)
 	{
 		var idle = this.CombatUnits(bot).Where(a => a.IsIdle).ToArray();
-		if (idle.Length < this.info.WaveSize)
+
+		// Gelombang penuh, atau pasukan sudah banyak: serang juga
+		// dengan gelombang kecil supaya bot kawan tidak diam menunggu.
+		if (idle.Length < this.info.WaveSize
+			&& !(idle.Length >= 4 && this.CombatUnits(bot).Length >= this.info.ArmyCap / 2))
 			return;
 
 		// Sasaran: bangunan musuh terdekat dari pasukan; kalau tidak ada,

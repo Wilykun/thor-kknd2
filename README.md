@@ -126,6 +126,21 @@ Mode ini memakai spectator dan bot bawaan engine OpenRA, jadi tidak perlu file t
 Sebagai penonton seluruh map terlihat (fog dimatikan) dan zoom-out dibuka; seret 1 jari untuk
 mengikuti pertempuran.
 
+## Perbaikan v0.3.3
+
+- **Panel pilihan benar-benar muncul di layar**: di v0.3.2 panel pilihan lobby
+  (slot Computer, Resources di tab Options, dan semua pilihan lain) tidak
+  muncul sama sekali karena ukuran layar dibaca dari widget root yang kosong,
+  sehingga panel dibuat berukuran negatif. Sekarang ukuran layar logis dibaca
+  dari resolusi renderer: ketuk pilihan apa pun membuka panel di tengah layar
+  landscape, pilihan besar, yang terpilih ditandai ✓, ketuk untuk memilih,
+  tombol **Tutup**/ketuk luar untuk batal.
+- **Bot kawan Saya + AI vs AI aktif membantu**: sektor pemain manusia
+  sebelumnya terbaca "kosong" bagi bot kawan, mobile base-nya dikirim ke
+  sektor pemain lalu diam. Sekarang sektor kawan ditandai terisi, bot kawan
+  membangun di sektornya sendiri, memproduksi pasukan, upgrade, dan menyerang
+  musuh — sama aktifnya dengan bot lawan.
+
 ## Perbaikan v0.3.2
 
 - **Panel pilihan muncul di layar**: ketuk pilihan apa pun (slot, warna, faction,
