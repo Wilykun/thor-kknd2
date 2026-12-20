@@ -126,6 +126,31 @@ Mode ini memakai spectator dan bot bawaan engine OpenRA, jadi tidak perlu file t
 Sebagai penonton seluruh map terlihat (fog dimatikan) dan zoom-out dibuka; seret 1 jari untuk
 mengikuti pertempuran.
 
+## Perbaikan v0.3.4
+
+- **Suara tidak hilang lagi**: penonton AI vs AI sekarang mendengar suara unit dan
+  pengumuman sesuai faksi bot (sebelumnya dibuang karena bukan pemain lokal),
+  pool suara tidak lagi menolak musik/suara baru saat penuh suara loop, lagu yang
+  masih dimuat tidak dilewati diam-diam, dan game tidak mulai dalam keadaan mute.
+- **Geser kamera tanpa kotak-kotak**: di AI vs AI (penonton) seret 1 jari murni
+  geser kamera, tahan lama pun tidak membuat kotak seleksi. Kotak seleksi hanya
+  di mode bermain, lewat tahan lama diam.
+- **Bot default Computer Sulit dan ekstra aktif**: bot tidak diam lama — kalau
+  bangunan musuh habis, sasaran berikutnya unit musuh/sektor musuh; gelombang
+  kecil tetap menyerang; mobile base deploy di tempat bila semua sektor terisi;
+  antrean ter-pause dibuka lagi. Tetap bisa diganti di lobby/Settings.
+- **Mode Cepat benar-benar bekerja**: pilihan Cepat/Sangat Cepat di Settings
+  sekarang diterapkan ke semua lobby skirmish (sebelumnya hanya mode AI), jadi
+  waktu bangun bangunan, latih unit, dan upgrade/riset benar-benar terpotong
+  untuk semua pemain termasuk AI. Juga bisa diganti di tab Options lobby.
+- **Panel pilihan satu kolom bersih** (tanpa kotak kosong di samping) dan
+  **UI lebih besar** pas layar landscape HP, tidak kepotong.
+- **Map semua kelihatan + minimap pojok**: penonton AI vs AI melihat seluruh
+  map (shroud mati), minimap pojok tampil akurat di mode penonton dan bermain,
+  tidak tertutup tombol Keluar/FPS.
+- **Uang Tak Terbatas**: pilihan baru di Settings tab HP/Android dan tab Options
+  lobby (Mati/Hidup), tersimpan, berlaku adil semua pemain termasuk AI.
+
 ## Perbaikan v0.3.3
 
 - **Panel pilihan benar-benar muncul di layar**: di v0.3.2 panel pilihan lobby

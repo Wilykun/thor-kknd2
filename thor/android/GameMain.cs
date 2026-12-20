@@ -105,6 +105,7 @@ public static class GameMain
 				"Game.FetchNews=False",
 				"Game.ViewportEdgeScroll=False",
 				"Game.IntroductionPromptVersion=1",
+				"Sound.Mute=False", // Thor v0.3.4: suara tidak boleh hilang karena mute tersimpan
 				"Game.UseClassicMouseStyle=True", // touch: tap selects AND commands (move/attack); B / two-finger tap = deselect
 			};
 			var extra = Path.Combine(SupportDir, "launch-args.txt"); // optional debug args, one per line

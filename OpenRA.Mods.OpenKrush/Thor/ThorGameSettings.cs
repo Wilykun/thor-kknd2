@@ -68,6 +68,9 @@ public static class ThorGameSettings
 	/// "computer", "computer-hard". Juga bisa diganti per slot di lobby.
 	public static string AiDifficulty { get => Game.ThorAiDifficulty; set => Game.ThorAiDifficulty = value; }
 
+	/// Uang Tak Terbatas: "off"/"on", semua pemain termasuk AI.
+	public static string UnlimitedMoney { get => Game.ThorUnlimitedMoney; set => Game.ThorUnlimitedMoney = value; }
+
 	/// Sembunyikan kursor panah PC (HP satu layar, tanpa mouse/gamepad).
 	public static volatile bool HideTouchCursor;
 
@@ -87,12 +90,15 @@ public static class ThorGameSettings
 	/// Besar 1,80x — bedanya terasa, bukan cuma beberapa persen.
 	public static float UiScaleFor(int screenW, int screenH, bool consoleMode, float density)
 	{
+		// Thor v0.3.4: UI default/otomatis lebih besar pas landscape HP
+		// (2340x1080: skala 1,8). 600 adalah batas aman: panel lobby/
+		// Settings tingginya 600 logis, lebih kecil dari itu kepotong.
 		var targetHeight = UiSize switch
 		{
-			"small" => 720f,
-			"medium" => 640f,
+			"small" => 680f,
+			"medium" => 620f,
 			"large" => 600f,
-			_ => consoleMode ? 720f : density >= 2.5f ? 660f : density >= 2f ? 680f : 720f,
+			_ => consoleMode ? 720f : 600f,
 		};
 		// Batas bawah < 1 wajib: di mode Performa resolusi render di bawah
 		// layar asli (mis. 1170x540), UIScale 0,9 membuat tinggi efektif

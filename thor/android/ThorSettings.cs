@@ -62,7 +62,16 @@ public static class ThorSettings
 		ThorGameSettings.UiSize = prefs.GetString("uiSize", "auto") ?? "auto";
 		ThorGameSettings.PerfMode = prefs.GetString("perfMode", "auto") ?? "auto";
 		ThorGameSettings.FastMode = prefs.GetString("fastMode", "100") ?? "100";
-		ThorGameSettings.AiDifficulty = prefs.GetString("aiDifficulty", "computer") ?? "computer";
+		// Thor v0.3.4: default kesulitan bot Computer Sulit (ekstra aktif).
+		ThorGameSettings.AiDifficulty = prefs.GetString("aiDifficulty", "computer-hard") ?? "computer-hard";
+		if (!prefs.GetBoolean("aiDifficultyV34", false))
+		{
+			if (ThorGameSettings.AiDifficulty == "computer")
+				ThorGameSettings.AiDifficulty = "computer-hard";
+			prefs.Edit()!.PutBoolean("aiDifficultyV34", true)!.Apply();
+		}
+
+		ThorGameSettings.UnlimitedMoney = prefs.GetString("unlimitedMoney", "off") ?? "off";
 		ThorGameSettings.ShowTouchDebug = prefs.GetBoolean("showTouchDebug", false);
 
 		// Thor v0.3.2: seret 1 jari selalu Geser kamera. Migrasi paksa
@@ -86,6 +95,7 @@ public static class ThorSettings
 			.PutString("perfMode", ThorGameSettings.PerfMode)!
 			.PutString("fastMode", ThorGameSettings.FastMode)!
 			.PutString("aiDifficulty", ThorGameSettings.AiDifficulty)!
+			.PutString("unlimitedMoney", ThorGameSettings.UnlimitedMoney)!
 			.PutBoolean("showTouchDebug", ThorGameSettings.ShowTouchDebug)!
 			.Apply();
 	}

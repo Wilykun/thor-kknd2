@@ -81,6 +81,7 @@ public class BotAi : IBotTick
 	private Sector[] sectors = Array.Empty<Sector>();
 	private bool initialized;
 	private int thinkDelay;
+	private int lastAttackTick;
 
 	public BotAi(World world, BotAiInfo info)
 	{
@@ -215,8 +216,15 @@ public class BotAi : IBotTick
 
 			var sector = this.sectors.Where(s => s is { Claimed: false, AllyClaimed: false, MobileBase: null }).MinByOrDefault(s => (s.Origin - mobileBase.CenterPosition).Length);
 
+			// Thor v0.3.4: semua sektor terisi bukan alasan diam —
+			// deploy di tempat supaya bot tetap bangun/produksi.
 			if (sector == null)
-				break;
+			{
+				if (mobileBase.IsIdle)
+					mobileBase.QueueActivity(mobileBase.Trait<Transforms>().GetTransformActivity());
+
+				continue;
+			}
 
 			sector.MobileBase = mobileBase;
 		}
@@ -226,8 +234,10 @@ public class BotAi : IBotTick
 			if (sector.MobileBase is not { IsIdle: true })
 				continue;
 
+			// Thor v0.3.4: cukup dekat (<=2 sel) langsung deploy; kesamaan
+			// posisi persis jarang terjadi dan membuat mobile base bolak-balik.
 			sector.MobileBase.QueueActivity(
-				sector.Origin == sector.MobileBase.CenterPosition
+				(sector.Origin - sector.MobileBase.CenterPosition).Length <= WDist.FromCells(2).Length
 					? sector.MobileBase.Trait<Transforms>().GetTransformActivity()
 					: new Move(sector.MobileBase, this.world.Map.CellContaining(sector.Origin))
 			);
@@ -403,6 +413,10 @@ public class BotAi : IBotTick
 			.Where(e => e.Actor.Owner == bot.Player && e.Actor.IsInWorld)
 			.Select(e => e.Trait))
 		{
+			// Thor v0.3.4: antrean yang ter-pause jangan membuat bot diam.
+			foreach (var queued in queue.AllQueued().Where(q => q.Paused))
+				queued.Pause(false);
+
 			if (queue.AllQueued().Any())
 				continue;
 
@@ -442,24 +456,47 @@ public class BotAi : IBotTick
 	private void Attack(IBot bot)
 	{
 		var idle = this.CombatUnits(bot).Where(a => a.IsIdle).ToArray();
-
-		// Gelombang penuh, atau pasukan sudah banyak: serang juga
-		// dengan gelombang kecil supaya bot kawan tidak diam menunggu.
-		if (idle.Length < this.info.WaveSize
-			&& !(idle.Length >= 4 && this.CombatUnits(bot).Length >= this.info.ArmyCap / 2))
+		if (idle.Length == 0)
 			return;
 
-		// Sasaran: bangunan musuh terdekat dari pasukan; kalau tidak ada,
-		// sektor spawn musuh. AttackMove: pasukan bertarung di jalan.
+		// Thor v0.3.4: bot tidak boleh diam lama. Gelombang penuh langsung
+		// serang; gelombang kecil (>=3) serang juga bila pasukan sudah
+		// banyak, antrean produksi kosong, atau sudah >30 detik tidak
+		// menyerang padahal ada pasukan idle.
+		var producing = this.world.ActorsWithTrait<AdvancedProductionQueue>()
+			.Any(e => e.Actor.Owner == bot.Player && e.Actor.IsInWorld && e.Trait.AllQueued().Any());
+		var waitedLong = this.world.WorldTick - this.lastAttackTick > 750;
+		if (idle.Length < this.info.WaveSize
+			&& !(idle.Length >= 3 && (this.CombatUnits(bot).Length >= this.info.ArmyCap / 2 || !producing || waitedLong)))
+			return;
+
 		var center = idle[0].CenterPosition;
+
+		// Sasaran berurutan: bangunan musuh, unit musuh apa pun (termasuk
+		// mobile base yang belum deploy), lalu sektor yang bukan milik
+		// sendiri/kawan. Tidak ada target bukan alasan berhenti total.
 		var enemy = this.world.ActorsHavingTrait<Building>()
 			.Where(a => a.IsInWorld && !a.IsDead && !a.Owner.NonCombatant
 				&& bot.Player.RelationshipWith(a.Owner) == PlayerRelationship.Enemy)
 			.MinByOrDefault(a => (a.CenterPosition - center).Length);
-		if (enemy == null)
+		enemy ??= this.world.Actors
+			.Where(a => a.IsInWorld && !a.IsDead && !a.Owner.NonCombatant
+				&& bot.Player.RelationshipWith(a.Owner) == PlayerRelationship.Enemy)
+			.MinByOrDefault(a => (a.CenterPosition - center).Length);
+
+		CPos? targetCell = enemy?.Location;
+		if (targetCell == null)
+		{
+			var sector = this.sectors.Where(s => !s.Claimed && !s.AllyClaimed)
+				.MinByOrDefault(s => (s.Origin - center).Length);
+			if (sector != null)
+				targetCell = this.world.Map.CellContaining(sector.Origin);
+		}
+		if (targetCell == null)
 			return;
 
-		bot.QueueOrder(new Order("AttackMove", null, Target.FromCell(this.world, enemy.Location), false, groupedActors: idle));
+		this.lastAttackTick = this.world.WorldTick;
+		bot.QueueOrder(new Order("AttackMove", null, Target.FromCell(this.world, targetCell.Value), false, groupedActors: idle));
 	}
 
 	private bool Build(IBot bot, Sector sector, ActorInfo? buildable, ProductionQueue queue, WPos? target = null)
@@ -496,9 +533,11 @@ public class BotAi : IBotTick
 				}
 			);
 
-			break;
+			return true;
 		}
 
-		return true;
+		// Thor v0.3.4: tidak ada sel yang bisa ditempati — laporkan gagal
+		// supaya bangunan lain dicoba, bukan diam menunggu yang ini.
+		return false;
 	}
 }

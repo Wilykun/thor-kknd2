@@ -53,7 +53,9 @@ public class RadarWidget : Widget
 
 		this.DrawTerrain();
 		this.Resize();
-		this.Visible = false;
+		// Thor v0.3.4: minimap pojok selalu tampil (mode bermain).
+		this.Visible = true;
+		this.ShowStances = PlayerRelationship.Ally | PlayerRelationship.Enemy | PlayerRelationship.Neutral;
 	}
 
 	public override bool HandleKeyPress(KeyInput e)

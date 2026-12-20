@@ -95,6 +95,11 @@ public class ThorSettingsLogic : ChromeLogic
 			() => ThorGameSettings.AiDifficulty,
 			v => ThorGameSettings.AiDifficulty = v);
 
+		Cycle(widget, "THOR_UNLIMITED_MONEY",
+			new[] { ("off", "Mati"), ("on", "Hidup") },
+			() => ThorGameSettings.UnlimitedMoney,
+			v => ThorGameSettings.UnlimitedMoney = v);
+
 		var touchDebug = widget.Get<CheckboxWidget>("THOR_TOUCH_DEBUG");
 		touchDebug.IsChecked = () => ThorGameSettings.ShowTouchDebug;
 		touchDebug.OnClick = () =>

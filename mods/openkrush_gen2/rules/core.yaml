@@ -50,6 +50,7 @@
 
 World:
 	ThorFastModeOption:
+	ThorUnlimitedMoneyOption:
 	-SmudgeLayer@CRATER:
 
 EditorWorld:

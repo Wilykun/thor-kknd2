@@ -79,10 +79,10 @@ public class RadarButtonWidget : SidebarButtonWidget
 				showStances |= PlayerRelationship.Enemy;
 		}
 
-		this.Sidebar.IngameUi.Radar.ShowStances = showStances;
-
-		if (!this.hasRadar)
-			this.Sidebar.IngameUi.Radar.Visible = this.Active = false;
+		// Thor v0.3.4: minimap pojok selalu tampil akurat, tidak menunggu
+		// riset radar. Tombol radar tetap bisa menyembunyikannya manual.
+		this.Sidebar.IngameUi.Radar.ShowStances =
+			PlayerRelationship.Ally | PlayerRelationship.Enemy | PlayerRelationship.Neutral;
 	}
 
 	protected override void DrawContents()

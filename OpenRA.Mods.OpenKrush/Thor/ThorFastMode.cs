@@ -68,3 +68,62 @@ public class ThorFastProductionInfo : TraitInfo<ThorFastProduction>, IProduction
 }
 
 public class ThorFastProduction { }
+
+/// <summary>
+/// Thor v0.3.4: Uang Tak Terbatas — pilihan lobby on/off, berlaku adil
+/// semua pemain termasuk AI. Trait pemain menjaga kas tetap penuh.
+/// </summary>
+[UsedImplicitly]
+[Desc("Thor: uang tak terbatas (semua pemain termasuk AI).")]
+public class ThorUnlimitedMoneyOptionInfo : TraitInfo, ILobbyOptions
+{
+	public const string Id = "ThorUnlimitedMoney";
+
+	IEnumerable<LobbyOption> ILobbyOptions.LobbyOptions(MapPreview mapPreview)
+	{
+		yield return new(
+			Id,
+			"Uang Tak Terbatas",
+			"Uang tidak pernah habis untuk semua pemain termasuk AI.",
+			true,
+			1,
+			new ReadOnlyDictionary<string, string>(new Dictionary<string, string>
+			{
+				{ "off", "Mati" },
+				{ "on", "Hidup" }
+			}),
+			"off",
+			false,
+			"Thor");
+	}
+
+	public override object Create(ActorInitializer init) => new ThorUnlimitedMoneyOption();
+}
+
+public class ThorUnlimitedMoneyOption { }
+
+[UsedImplicitly]
+[Desc("Thor: kas pemain dijaga penuh bila Uang Tak Terbatas hidup.")]
+public class ThorUnlimitedMoneyInfo : TraitInfo
+{
+	public override object Create(ActorInitializer init) => new ThorUnlimitedMoney(init);
+}
+
+public class ThorUnlimitedMoney : ITick
+{
+	readonly bool enabled;
+	readonly PlayerResources resources;
+
+	public ThorUnlimitedMoney(ActorInitializer init)
+	{
+		enabled = init.Self.World.LobbyInfo.GlobalSettings
+			.OptionOrDefault(ThorUnlimitedMoneyOptionInfo.Id, "off") == "on";
+		resources = init.Self.TraitOrDefault<PlayerResources>();
+	}
+
+	void ITick.Tick(Actor self)
+	{
+		if (enabled && resources != null && resources.Cash < 1000000)
+			resources.Cash = 1000000;
+	}
+}

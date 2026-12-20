@@ -1,4 +1,5 @@
 Player:
+	ThorUnlimitedMoney:
 	ModularBot@easy:
 		Name: Computer Mudah
 		Type: computer-easy
@@ -19,12 +20,12 @@ Player:
 		WaveSize: 12
 	BotAi:
 		RequiresCondition: enable-ai
-		ThinkDelay: 25
-		ArmyCap: 40
-		WaveSize: 8
+		ThinkDelay: 15
+		ArmyCap: 50
+		WaveSize: 6
 	BotAi@hard:
 		RequiresCondition: enable-ai
 		BotType: computer-hard
-		ThinkDelay: 12
-		ArmyCap: 70
-		WaveSize: 6
+		ThinkDelay: 8
+		ArmyCap: 80
+		WaveSize: 5

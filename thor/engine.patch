@@ -1658,3 +1658,227 @@ diff --git a/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyUtils.cs b/OpenRA.Mods.
  			var panelW = Math.Min(560, root.Width - 32);
  			var itemH = 46;
  			var panelH = Math.Min(root.Height - 32, 56 + choices.Count * (itemH + 4) + 64);
+--- a/OpenRA.Game/Game.cs
++++ b/OpenRA.Game/Game.cs
+@@ -674,7 +674,8 @@
+ 		// langsung di jalur input bawaan. Mod/host hanya menulis nilai ini.
+ 		public static volatile string ThorDragMode = "pan";
+ 		public static volatile string ThorFastMode = "100";
+-		public static volatile string ThorAiDifficulty = "computer";
++		public static volatile string ThorAiDifficulty = "computer-hard";
++		public static volatile string ThorUnlimitedMoney = "off";
+ 		public static volatile float ThorPanSensitivity = 1f;
+ 		public static volatile bool ThorShowTouchDebug;
+ 
+@@ -692,6 +693,11 @@
+ 		public static bool ThorInRegularWorld =>
+ 			worldRenderer != null && worldRenderer.World.Type == WorldType.Regular;
+ 
++		/// Thor v0.3.4: penonton (AI vs AI) — LocalPlayer null. Seret 1 jari
++		/// murni geser kamera, tanpa kotak seleksi sama sekali.
++		public static bool ThorSpectator =>
++			ThorInRegularWorld && worldRenderer.World.LocalPlayer == null;
++
+ 		/// Thor: geser kamera dari seret sentuh (delta piksel permukaan render).
+ 		public static void ThorPanCamera(float dx, float dy)
+ 		{
+--- a/OpenRA.Game/Sound/Sound.cs
++++ b/OpenRA.Game/Sound/Sound.cs
+@@ -116,7 +116,9 @@
+ 			if (string.IsNullOrEmpty(name) || DisableAllSounds || (DisableWorldSounds && type == SoundType.World))
+ 				return null;
+ 
+-			if (player != null && player != player.World.LocalPlayer)
++			// Thor v0.3.4: penonton (LocalPlayer null, AI vs AI) mendengar
++			// suara unit/pengumuman faksi semua bot; sebelumnya dibuang.
++			if (player != null && player.World.LocalPlayer != null && player != player.World.LocalPlayer)
+ 				return null;
+ 
+ 			return soundEngine.Play2D(sounds[name],
+@@ -399,7 +401,7 @@
+ 			var name = prefix + clip + suffix;
+ 			var actorId = voicedActor != null && voicedActor.World.Selection.Contains(voicedActor) ? 0 : id;
+ 
+-			if (!string.IsNullOrEmpty(name) && (p == null || p == p.World.LocalPlayer))
++			if (!string.IsNullOrEmpty(name) && (p == null || p.World.LocalPlayer == null || p == p.World.LocalPlayer))
+ 			{
+ 				ISound PlaySound()
+ 				{
+--- a/OpenRA.Platforms.Default/OpenAlSoundEngine.cs
++++ b/OpenRA.Platforms.Default/OpenAlSoundEngine.cs
+@@ -184,8 +184,29 @@
+ 
+ 			if (freeSources.Count == 0)
+ 			{
+-				source = 0;
+-				return false;
++				// Thor v0.3.4: pool 32 sumber bisa penuh oleh suara loop
++				// (derrick/pabrik) sehingga musik + suara baru ditolak
++				// total (hilang kadang). Curi slot non-stream tertua;
++				// stream = musik/video, jangan diganggu.
++				var steal = sourcePool
++					.Where(kv => kv.Value.SoundSource != null)
++					.OrderBy(kv => kv.Value.FrameStarted)
++					.Select(kv => (uint?)kv.Key)
++					.FirstOrDefault();
++				if (steal == null)
++				{
++					source = 0;
++					return false;
++				}
++
++				source = steal.Value;
++				AL10.alSourceStop(source);
++				AL10.alSourcei(source, AL10.AL_BUFFER, 0);
++				sourcePool[source].Sound?.UnbindSource();
++				sourcePool[source].Sound = null;
++				sourcePool[source].SoundSource = null;
++				sourcePool[source].IsActive = true;
++				return true;
+ 			}
+ 
+ 			source = freeSources[0];
+@@ -300,10 +321,9 @@
+ 					AL10.alSourcePause(source);
+ 				else if (state == AL10.AL_INITIAL)
+ 				{
+-					// If a sound hasn't started yet,
+-					// we indicate it should not play be transitioning it to the stopped state.
+-					AL10.alSourcePlay(source);
+-					AL10.alSourceStop(source);
++					// Thor v0.3.4: jangan play+stop sumber yang belum mulai
++					// (musik async masih dimuat): itu membuatnya Complete
++					// dan lagu dilewati diam-diam. Biarkan loader memutarnya.
+ 				}
+ 			}
+ 			else if (!paused && state != AL10.AL_PLAYING)
+--- a/OpenRA.Platforms.Default/Sdl2Input.cs
++++ b/OpenRA.Platforms.Default/Sdl2Input.cs
+@@ -191,6 +191,14 @@
+ 						touchLastX = x;
+ 						touchLastY = y;
+ 					}
++					else if (touchState == TouchState.Select && Game.ThorSpectator)
++					{
++						// Thor v0.3.4: penonton tidak pernah kotak seleksi.
++						touchState = TouchState.Pan;
++						Game.ThorPanCamera(touchLastX - x, touchLastY - y);
++						touchLastX = x;
++						touchLastY = y;
++					}
+ 					else if (touchState == TouchState.Select)
+ 					{
+ 						touchLastX = x;
+@@ -250,7 +258,7 @@
+ 			inputHandler.ModifierKeys(mods);
+ 
+ 			// Thor: tahan lama nyaris diam di dalam game = mulai kotak seleksi.
+-			if (touchState == TouchState.PendingTap && fingers.Count == 1 && Game.ThorInRegularWorld
++			if (touchState == TouchState.PendingTap && fingers.Count == 1 && Game.ThorInRegularWorld && !Game.ThorSpectator
+ 				&& SDL.SDL_GetTicks() - touchStartTime > 800
+ 				&& Distance((touchLastX, touchLastY), (touchStartX, touchStartY)) < 16)
+ 			{
+--- a/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyLogic.cs
+@@ -601,15 +601,19 @@
+ 				if (addBotOnMapLoad)
+ 				{
+ 					var botController = orderManager.LobbyInfo.Clients.FirstOrDefault(c => c.IsAdmin);
++
++					// Thor v0.3.4: mode Cepat + Uang Tak Terbatas dari Settings
++					// diterapkan ke SEMUA lobby skirmish (sebelumnya hanya mode
++					// AI, jadi di skirmish biasa mode Cepat tidak bekerja).
++					// Tetap bisa diganti di tab Options lobby.
++					orderManager.IssueOrder(Order.Command(
++						$"option ThorFastMode {Game.ThorFastMode}"));
++					orderManager.IssueOrder(Order.Command(
++						$"option ThorUnlimitedMoney {Game.ThorUnlimitedMoney}"));
+ 					if (aiVsAi != 0 && !aiVsAiFilled && botController != null)
+ 					{
+ 						aiVsAiFilled = true;
+ 
+-						// Thor v0.3.2: mode Cepat dari Settings game diterapkan
+-						// ke lobby (juga bisa diganti di tab Options).
+-						orderManager.IssueOrder(Order.Command(
+-							$"option ThorFastMode {Game.ThorFastMode}"));
+-
+ 						// Kesulitan AI dari Settings game untuk bot otomatis.
+ 						var botType = Game.ThorAiDifficulty;
+ 						var slots = orderManager.LobbyInfo.Slots
+@@ -659,7 +663,8 @@
+ 					else
+ 					{
+ 						var slot = orderManager.LobbyInfo.FirstEmptyBotSlot();
+-						var bot = map.PlayerActorInfo.TraitInfos<IBotInfo>().Select(t => t.Type).FirstOrDefault();
++						var botTypes = map.PlayerActorInfo.TraitInfos<IBotInfo>().Select(t => t.Type).ToList();
++						var bot = botTypes.Contains(Game.ThorAiDifficulty) ? Game.ThorAiDifficulty : botTypes.FirstOrDefault();
+ 						if (slot != null && bot != null && botController != null)
+ 							orderManager.IssueOrder(Order.Command($"slot_bot {slot} {botController.Index} {bot}"));
+ 					}
+--- a/OpenRA.Mods.Common/Widgets/DropDownButtonWidget.cs
++++ b/OpenRA.Mods.Common/Widgets/DropDownButtonWidget.cs
+@@ -201,9 +201,13 @@
+ 			// sehingga tidak pernah muncul di layar. Ukuran layar logis
+ 			// yang benar adalah Renderer.Resolution (seperti AttachPanel).
+ 			var root = new Rectangle(0, 0, Game.Renderer.Resolution.Width, Game.Renderer.Resolution.Height);
+-			var panelW = Math.Min(560, root.Width - 32);
+-			var itemH = 46;
+-			var panelH = Math.Min(root.Height - 32, 56 + choices.Count * (itemH + 4) + 64);
++
++			// Thor v0.3.4: panel satu kolom bersih, besar pas landscape.
++			// Lebar mengikuti layar (maks 720 logis), tiap pilihan satu
++			// baris penuh tinggi 52, tanpa kolom kotak kosong di samping.
++			var panelW = Math.Min(720, root.Width - 48);
++			var itemH = 52;
++			var panelH = Math.Min(root.Height - 32, 64 + choices.Count * (itemH + 6) + 72);
+ 			var panelX = root.X + (root.Width - panelW) / 2;
+ 			var panelY = root.Y + (root.Height - panelH) / 2;
+ 
+@@ -220,18 +224,21 @@
+ 
+ 			var titleLabel = new LabelWidget
+ 			{
+-				Bounds = new Rectangle(16, 10, panelW - 32, 36),
++				Bounds = new Rectangle(20, 12, panelW - 40, 40),
+ 				Align = TextAlign.Center,
+ 				Font = "Bold",
+ 				GetText = () => title
+ 			};
+ 			panel.AddChild(titleLabel);
+ 
++			// Tanpa background grid scrollpanel (kotak-kotak kosong di
++			// samping pilihan) dan tanpa kolom scrollbar bila semua muat.
+ 			var list = new ScrollPanelWidget(Game.ModData)
+ 			{
+-				Bounds = new Rectangle(16, 52, panelW - 32, panelH - 52 - 64),
+-				Background = "scrollpanel-bg",
+-				ItemSpacing = 4
++				Bounds = new Rectangle(20, 60, panelW - 40, panelH - 60 - 72),
++				Background = "dialog",
++				ScrollBarBackground = "dialog",
++				ItemSpacing = 6
+ 			};
+ 
+ 			foreach (var choice in choices)
+@@ -239,10 +246,10 @@
+ 				var c = choice;
+ 				var item = new ButtonWidget(Game.ModData)
+ 				{
+-					Bounds = new Rectangle(0, 0, panelW - 32 - 28, itemH),
++					Bounds = new Rectangle(0, 0, panelW - 40, itemH),
+ 					Align = TextAlign.Left,
+ 					Font = "Bold",
+-					GetText = () => (c.Selected ? "✓  " : "     ") + c.Label,
++					GetText = () => (c.Selected ? "✓ " : "") + c.Label,
+ 					IsDisabled = () => c.Disabled,
+ 					IsHighlighted = () => c.Selected
+ 				};
+@@ -263,7 +270,7 @@
+ 
+ 			var close = new ButtonWidget(Game.ModData)
+ 			{
+-				Bounds = new Rectangle((panelW - 180) / 2, panelH - 54, 180, 42),
++				Bounds = new Rectangle((panelW - 220) / 2, panelH - 62, 220, 48),
+ 				Align = TextAlign.Center,
+ 				Font = "Bold",
+ 				GetText = () => "Tutup"

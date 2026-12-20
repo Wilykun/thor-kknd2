@@ -76,7 +76,7 @@ public class Researches : ConditionalTrait<ResearchesInfo>, IIssueOrder, IResolv
 
 		// Thor v0.3.2: mode Cepat juga mempercepat upgrade/riset.
 		if (int.TryParse(init.Self.World.LobbyInfo.GlobalSettings.OptionOrDefault("ThorFastMode", "100"), out var fastPercent))
-			this.timeFactor = this.timeFactor * Math.Clamp(fastPercent, 10, 100) / 100;
+			this.timeFactor = Math.Max(1, this.timeFactor * Math.Clamp(fastPercent, 10, 100) / 100);
 	}
 
 	IEnumerable<IOrderTargeter> IIssueOrder.Orders
