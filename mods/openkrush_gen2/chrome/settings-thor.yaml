@@ -151,30 +151,30 @@ Container@THOR_PANEL:
 							WordWrap: True
 							Text: Mudah = pasukan sedikit. Sulit = pasukan banyak, gelombang serangan lebih cepat.
 				Container@ROW_UNLIMITED_MONEY:
-				Width: PARENT_RIGHT - 24
-				Height: 86
-				Children:
-					Label@THOR_MONEY_LABEL:
-						X: 10
-						Width: PARENT_RIGHT - 20
-						Height: 20
-						Font: Regular
-						Text: Uang Tak Terbatas (semua pemain + AI)
-					DropDownButton@THOR_UNLIMITED_MONEY:
-						X: 10
-						Y: 24
-						Width: 320
-						Height: 34
-						Font: Bold
-					Label@THOR_MONEY_DESC:
-						X: 10
-						Y: 62
-						Width: PARENT_RIGHT - 20
-						Height: 20
-						Font: Small
-						WordWrap: True
-						Text: Berlaku di pertandingan berikutnya; juga bisa diganti di tab Options lobby.
-			Container@ROW_FPS:
+					Width: PARENT_RIGHT - 24
+					Height: 86
+					Children:
+						Label@THOR_MONEY_LABEL:
+							X: 10
+							Width: PARENT_RIGHT - 20
+							Height: 20
+							Font: Regular
+							Text: Uang Tak Terbatas (semua pemain + AI)
+						DropDownButton@THOR_UNLIMITED_MONEY:
+							X: 10
+							Y: 24
+							Width: 320
+							Height: 34
+							Font: Bold
+						Label@THOR_MONEY_DESC:
+							X: 10
+							Y: 62
+							Width: PARENT_RIGHT - 20
+							Height: 20
+							Font: Small
+							WordWrap: True
+							Text: Berlaku di pertandingan berikutnya; juga bisa diganti di tab Options lobby.
+				Container@ROW_FPS:
 					Width: PARENT_RIGHT - 24
 					Height: 34
 					Children:

@@ -126,6 +126,16 @@ Mode ini memakai spectator dan bot bawaan engine OpenRA, jadi tidak perlu file t
 Sebagai penonton seluruh map terlihat (fog dimatikan) dan zoom-out dibuka; seret 1 jari untuk
 mengikuti pertempuran.
 
+## Perbaikan v0.3.5
+
+- **Crash saat membuka game diperbaiki**: baris Uang Tak Terbatas di halaman
+  Pengaturan HP/Android indentasinya salah satu tab, sehingga game gagal
+  memuat tampilan dan langsung tertutup sebelum menu utama. Sekarang game
+  membuka sampai menu utama seperti biasa, semua fitur v0.3.4 tetap ada.
+- **Bukti crash startup**: tiap tahap boot dicatat ke crash.log dan exception
+  startup ditangkap, jadi kalau suatu saat crash lagi, teks merah di pojok
+  menunjukkan tahap terakhirnya.
+
 ## Perbaikan v0.3.4
 
 - **Suara tidak hilang lagi**: penonton AI vs AI sekarang mendengar suara unit dan

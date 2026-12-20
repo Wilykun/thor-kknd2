@@ -112,18 +112,24 @@ public class ThorUnlimitedMoneyInfo : TraitInfo
 public class ThorUnlimitedMoney : ITick
 {
 	readonly bool enabled;
-	readonly PlayerResources resources;
+	PlayerResources resources;
 
 	public ThorUnlimitedMoney(ActorInitializer init)
 	{
 		enabled = init.Self.World.LobbyInfo.GlobalSettings
 			.OptionOrDefault(ThorUnlimitedMoneyOptionInfo.Id, "off") == "on";
-		resources = init.Self.TraitOrDefault<PlayerResources>();
+
+		// PlayerResources belum tentu sudah dibuat saat trait ini
+		// dikonstruksi (urutan trait di yaml) — ambil malas di Tick.
 	}
 
 	void ITick.Tick(Actor self)
 	{
-		if (enabled && resources != null && resources.Cash < 1000000)
+		if (!enabled)
+			return;
+
+		resources ??= self.TraitOrDefault<PlayerResources>();
+		if (resources != null && resources.Cash < 1000000)
 			resources.Cash = 1000000;
 	}
 }

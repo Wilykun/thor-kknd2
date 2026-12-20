@@ -16,9 +16,14 @@ public static class GameMain
 		try
 		{
 			var app = MainApplication.Instance;
+			// Thor v0.3.5: pencatat crash + breadcrumb sejak tahap boot
+			// paling awal, supaya crash startup berikutnya ada buktinya.
+			ThorCrashLog.Init(app);
+			ThorCrashLog.Breadcrumb("boot: mulai");
 			DataDir = Path.Combine(app.FilesDir!.AbsolutePath, "game");
 			SupportDir = Paths.Support(app);
 			Directory.CreateDirectory(SupportDir);
+			ThorCrashLog.Breadcrumb("boot: unpack data");
 			UnpackData(app);
 			var maps = Paths.ImportedMaps(app);
 			if (!OpenRA.Mods.OpenKrush.Thor.Gen2MapImporter.IsCurrent(maps))
@@ -28,10 +33,11 @@ public static class GameMain
 					Directory.Delete(maps, true);
 				OpenRA.Mods.OpenKrush.Thor.Gen2MapImporter.ImportAll(Paths.Content(app), maps, m => Log.Warn(Tag, m));
 			}
+			ThorCrashLog.Breadcrumb("boot: impor map selesai");
 			MapNativeLibraries();
 			Environment.SetEnvironmentVariable("OPENRA_BUNDLED_ASSEMBLIES", "1");
-			ThorCrashLog.Init(app);
 			OpenRA.Game.ThorBreadcrumb = ThorCrashLog.Breadcrumb;
+			ThorCrashLog.Breadcrumb("boot: muat pengaturan");
 			ThorSettings.Load(app);
 
 			// Mode tampilan: "console" (dual-screen) memakai deck layar bawah dan menyembunyikan
@@ -77,6 +83,7 @@ public static class GameMain
 			var uiScale = OpenRA.Mods.OpenKrush.Thor.ThorGameSettings.UiScaleFor(renderW, renderH, consoleMode, density);
 			Log.Info(Tag, $"ui size={ThorSettings.UiSize} density={density} scale={uiScale:0.00} effective={renderW / uiScale:0}x{renderH / uiScale:0} perf={ThorSettings.PerfMode} render={renderW}x{renderH}");
 
+			ThorCrashLog.Breadcrumb("boot: pasang input sentuh");
 			ThorInput.Install();
 			SDL2.SDL.SDL_SetHint(SDL2.SDL.SDL_HINT_TOUCH_MOUSE_EVENTS, "0"); // sentuh diterjemahkan engine asli (Sdl2Input.HandleFinger)
 
@@ -120,12 +127,14 @@ public static class GameMain
 			if (args.Remove("Thor.Sidebar=1"))
 				OpenRA.Mods.OpenKrush.Thor.ThorDeckBridge.HideSidebar = false;
 
+			ThorCrashLog.Breadcrumb("boot: mulai OpenRA (menu utama)");
 			Log.Info(Tag, "starting OpenRA: " + string.Join(" ", args));
 			return (int)OpenRA.Game.InitializeAndRun(args.ToArray());
 		}
 		catch (Exception e)
 		{
 			Log.Error(Tag, e.ToString());
+			ThorCrashLog.Breadcrumb("CRASH startup: " + e);
 			try { File.WriteAllText(Path.Combine(SupportDir, "thor-crash.txt"), e.ToString()); } catch { }
 
 			// Proses harus benar-benar mati: kalau tidak, membuka aplikasi lagi
