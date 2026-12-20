@@ -47,10 +47,12 @@ public class ThorSettingsLogic : ChromeLogic
 			() => ThorGameSettings.DisplayMode,
 			v => ThorGameSettings.DisplayMode = v);
 
-		Cycle(widget, "THOR_DRAG_MODE",
-			new[] { ("pan", "Geser kamera"), ("select", "Kotak seleksi") },
-			() => ThorGameSettings.DragMode,
-			v => ThorGameSettings.DragMode = v);
+		// Thor v0.3.2: seret 1 jari selalu Geser kamera (kotak seleksi
+		// lewat tahan lama), tidak ada pilihan yang bisa membuatnya
+		// wajib 2 jari lagi.
+		var dragButton = widget.Get<ButtonWidget>("THOR_DRAG_MODE");
+		dragButton.GetText = () => "Geser kamera (tahan lama = kotak seleksi)";
+		dragButton.OnClick = () => { ThorGameSettings.DragMode = "pan"; };
 
 		var sens = widget.Get<SliderWidget>("THOR_PAN_SENSITIVITY");
 		sens.MinimumValue = 0.5f;
@@ -83,6 +85,16 @@ public class ThorSettingsLogic : ChromeLogic
 				ThorGameSettings.ApplyPerfToEngine();
 			});
 
+		Cycle(widget, "THOR_FAST_MODE",
+			new[] { ("100", "Normal"), ("50", "Cepat (2x)"), ("25", "Sangat Cepat (4x)") },
+			() => ThorGameSettings.FastMode,
+			v => ThorGameSettings.FastMode = v);
+
+		Cycle(widget, "THOR_AI_DIFFICULTY",
+			new[] { ("computer-easy", "Computer Mudah"), ("computer", "Computer"), ("computer-hard", "Computer Sulit") },
+			() => ThorGameSettings.AiDifficulty,
+			v => ThorGameSettings.AiDifficulty = v);
+
 		var touchDebug = widget.Get<CheckboxWidget>("THOR_TOUCH_DEBUG");
 		touchDebug.IsChecked = () => ThorGameSettings.ShowTouchDebug;
 		touchDebug.OnClick = () =>
@@ -103,14 +115,20 @@ public class ThorSettingsLogic : ChromeLogic
 	static void Cycle(Widget widget, string id, (string Value, string Text)[] options,
 		Func<string> get, Action<string> set)
 	{
-		var button = widget.Get<ButtonWidget>(id);
+		var button = widget.Get<DropDownButtonWidget>(id);
 		button.GetText = () => options.FirstOrDefault(o => o.Value == get()).Text ?? get();
-		button.OnClick = () =>
-		{
-			var i = Array.FindIndex(options, o => o.Value == get());
-			set(options[(i + 1) % options.Length].Value);
-			ThorGameSettings.NotifyChanged();
-		};
+		// Thor v0.3.2: ketuk = panel pilihan muncul di tengah layar.
+		button.OnClick = () => button.ShowThorChoicePanel(
+			options.FirstOrDefault(o => o.Value == get()).Text ?? "Pilih",
+			options.Select(o => (
+				Label: o.Text,
+				Selected: o.Value == get(),
+				Disabled: false,
+				OnClick: (Action)(() =>
+				{
+					set(o.Value);
+					ThorGameSettings.NotifyChanged();
+				}))).ToList());
 	}
 
 	/// Ukuran UI langsung terasa tanpa restart: skala renderer diganti dan

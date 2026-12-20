@@ -1039,3 +1039,607 @@ diff --git a/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyUtils.cs b/OpenRA.Mods.
  		}
  
  		public static void SelectSpawnPoint(OrderManager orderManager, MapPreviewWidget mapPreview, MapPreview preview, MouseInput mi)
+--- a/OpenRA.Mods.Common/Widgets/DropDownButtonWidget.cs
++++ b/OpenRA.Mods.Common/Widgets/DropDownButtonWidget.cs
+@@ -75,17 +75,13 @@
+ 		// This is crap
+ 		public override int UsableWidth => Bounds.Width - Bounds.Height; /* space for button */
+ 
+-		public override void Hidden()
+-		{
+-			base.Hidden();
+-			RemovePanel();
+-		}
++		// Thor v0.3.2: panel pilihan modal milik Ui.Root; dropdown yang
++		// disembunyikan/dibuang rebuild lobby TIDAK boleh menutupnya
++		// (itu penyebab auto-tutup di HP). Panel hanya tutup oleh ketukan
++		// pilihan, ketuk luar, atau tombol Tutup.
++		public override void Hidden() { base.Hidden(); }
+ 
+-		public override void Removed()
+-		{
+-			base.Removed();
+-			RemovePanel();
+-		}
++		public override void Removed() { base.Removed(); }
+ 
+ 		public void RemovePanel()
+ 		{
+@@ -166,35 +162,131 @@
+ 			(panel as ScrollPanelWidget)?.ScrollToSelectedItem();
+ 		}
+ 
+-		// Thor v0.3.1 (Android): panel dropdown terbukti auto-tutup lalu
+-		// force close di HP (lobby slot, Map Options, observer). Semua
+-		// dropdown di seluruh game diganti tombol siklus: ketuk = pilihan
+-		// berikutnya sesudah yang sedang terpilih, tanpa panel sama sekali.
+-		// Untuk dropdown aksi (tidak ada yang terpilih, mis. Slot Admin /
+-		// kick), ketukan berurutan menjalankan aksi berikutnya bergiliran.
+-		int thorCycleIndex = -1;
++		// Thor v0.3.2 (Android): panel pilihan sederhana di TENGAH layar.
++		// Panel lama menempel di tombol dropdown: saat sync lobby membangun
++		// ulang baris, widget dropdown terbuang dan panel ikut mati di
++		// tengah klik (auto-tutup lalu crash native). Panel ini modal dan
++		// dimiliki statis oleh Ui.Root, BUKAN oleh tombol dropdown, jadi
++		// rebuild lobby tidak bisa membunuhnya. Pilihan besar-besar mudah
++		// disentuh satu tangan di landscape; yang terpilih ditandai centang;
++		// ketuk pilihan = panel tutup dulu, perintah jalan frame berikutnya;
++		// ketuk luar / tombol Tutup = batal tanpa perintah.
++		static Widget thorChoiceMask;
++		static Widget thorChoicePanel;
+ 
+-		void ThorCycle(List<ScrollItemWidget> items)
++		public static void CloseThorChoicePanel()
+ 		{
+-			var enabled = items.Where(i => !i.IsDisabled()).ToList();
+-			if (enabled.Count == 0)
++			try
++			{
++				if (thorChoiceMask != null)
++					Ui.Root.RemoveChild(thorChoiceMask);
++				if (thorChoicePanel != null)
++					Ui.Root.RemoveChild(thorChoicePanel);
++			}
++			catch (Exception e) { Log.Write("debug", $"Thor choice close: {e.Message}"); }
++
++			thorChoiceMask = thorChoicePanel = null;
++			Ui.ResetTooltips();
++		}
++
++		public void ShowThorChoicePanel(string title,
++			List<(string Label, bool Selected, bool Disabled, Action OnClick)> choices)
++		{
++			CloseThorChoicePanel();
++			if (choices.Count == 0)
+ 				return;
+ 
+-			var selected = enabled.FindIndex(i => i.IsSelected());
+-			int next;
+-			if (selected >= 0)
+-				next = (selected + 1) % enabled.Count;
+-			else
+-				next = (thorCycleIndex + 1) % enabled.Count;
+-
+-			thorCycleIndex = next;
+-			var onClick = enabled[next].OnClick;
+-			Game.ThorBreadcrumb?.Invoke($"dropdown cycle: {Id} -> {next}/{enabled.Count}");
+-			Game.RunAfterTick(() =>
++			var root = Ui.Root.Bounds;
++			var panelW = Math.Min(560, root.Width - 32);
++			var itemH = 46;
++			var panelH = Math.Min(root.Height - 32, 56 + choices.Count * (itemH + 4) + 64);
++			var panelX = root.X + (root.Width - panelW) / 2;
++			var panelY = root.Y + (root.Height - panelH) / 2;
++
++			var mask = new MaskWidget { Bounds = root };
++			mask.OnMouseDown += _ => CloseThorChoicePanel();
++			thorChoiceMask = mask;
++			Ui.Root.AddChild(mask);
++
++			var panel = new BackgroundWidget
+ 			{
+-				try { onClick(); }
+-				catch (Exception e) { Log.Write("debug", $"Thor dropdown cycle: {e}"); }
+-			});
++				Background = "dialog",
++				Bounds = new Rectangle(panelX, panelY, panelW, panelH)
++			};
++
++			var titleLabel = new LabelWidget
++			{
++				Bounds = new Rectangle(16, 10, panelW - 32, 36),
++				Align = TextAlign.Center,
++				Font = "Bold",
++				GetText = () => title
++			};
++			panel.AddChild(titleLabel);
++
++			var list = new ScrollPanelWidget(Game.ModData)
++			{
++				Bounds = new Rectangle(16, 52, panelW - 32, panelH - 52 - 64),
++				Background = "scrollpanel-bg",
++				ItemSpacing = 4
++			};
++
++			foreach (var choice in choices)
++			{
++				var c = choice;
++				var item = new ButtonWidget(Game.ModData)
++				{
++					Bounds = new Rectangle(0, 0, panelW - 32 - 28, itemH),
++					Align = TextAlign.Left,
++					Font = "Bold",
++					GetText = () => (c.Selected ? "✓  " : "     ") + c.Label,
++					IsDisabled = () => c.Disabled,
++					IsHighlighted = () => c.Selected
++				};
++				item.OnClick = () =>
++				{
++					CloseThorChoicePanel();
++					Game.ThorBreadcrumb?.Invoke($"pilihan: {title} -> {c.Label}");
++					Game.RunAfterTick(() =>
++					{
++						try { c.OnClick(); }
++						catch (Exception e) { Log.Write("debug", $"Thor choice: {e}"); }
++					});
++				};
++				list.AddChild(item);
++			}
++
++			panel.AddChild(list);
++
++			var close = new ButtonWidget(Game.ModData)
++			{
++				Bounds = new Rectangle((panelW - 180) / 2, panelH - 54, 180, 42),
++				Align = TextAlign.Center,
++				Font = "Bold",
++				GetText = () => "Tutup"
++			};
++			close.OnClick = CloseThorChoicePanel;
++			panel.AddChild(close);
++
++			thorChoicePanel = panel;
++			Ui.Root.AddChild(panel);
++			Game.ThorBreadcrumb?.Invoke($"panel pilihan dibuka: {title} ({choices.Count})");
++		}
++
++		string ThorChoiceTitle()
++		{
++			try
++			{
++				var t = GetText?.Invoke();
++				return string.IsNullOrWhiteSpace(t) ? "Pilih" : t;
++			}
++			catch { return "Pilih"; }
++		}
++
++		static (string, bool, bool, Action) ThorChoiceOf(ScrollItemWidget item)
++		{
++			var label = item.GetOrNull<LabelWidget>("LABEL");
++			var text = label?.GetText?.Invoke() ?? item.GetText?.Invoke() ?? "";
++			return (text, item.IsSelected(), item.IsDisabled(), item.OnClick);
+ 		}
+ 
+ 		public void ShowDropDown<T>(string panelTemplate, int maxHeight, IEnumerable<T> options, Func<T, ScrollItemWidget, ScrollItemWidget> setupItem)
+@@ -202,7 +294,8 @@
+ 			var substitutions = new Dictionary<string, int>() { { "DROPDOWN_WIDTH", Bounds.Width } };
+ 			var panel = (ScrollPanelWidget)Ui.LoadWidget(panelTemplate, null, new WidgetArgs() { { "substitutions", substitutions } });
+ 			var itemTemplate = panel.Get<ScrollItemWidget>("TEMPLATE");
+-			ThorCycle(options.Select(o => setupItem(o, itemTemplate)).ToList());
++			ShowThorChoicePanel(ThorChoiceTitle(),
++				options.Select(o => ThorChoiceOf(setupItem(o, itemTemplate))).ToList());
+ 		}
+ 
+ 		public void ShowDropDown<T>(string panelTemplate, int height, Dictionary<string, IEnumerable<T>> groups, Func<T, ScrollItemWidget, ScrollItemWidget> setupItem)
+@@ -210,7 +303,15 @@
+ 			var substitutions = new Dictionary<string, int>() { { "DROPDOWN_WIDTH", Bounds.Width } };
+ 			var panel = (ScrollPanelWidget)Ui.LoadWidget(panelTemplate, null, new WidgetArgs() { { "substitutions", substitutions } });
+ 			var itemTemplate = panel.Get<ScrollItemWidget>("TEMPLATE");
+-			ThorCycle(groups.Values.SelectMany(g => g).Select(o => setupItem(o, itemTemplate)).ToList());
++			var choices = new List<(string, bool, bool, Action)>();
++			foreach (var kv in groups)
++			{
++				if (kv.Key.Length > 0)
++					choices.Add(($"— {kv.Key} —", false, true, () => { }));
++				choices.AddRange(kv.Value.Select(o => ThorChoiceOf(setupItem(o, itemTemplate))));
++			}
++
++			ShowThorChoicePanel(ThorChoiceTitle(), choices);
+ 		}
+ 	}
+ 
+--- a/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyUtils.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyUtils.cs
+@@ -350,9 +350,23 @@
+ 		public static void ShowColorDropDown(DropDownButtonWidget color, Session.Client client,
+ 			OrderManager orderManager, WorldRenderer worldRenderer, ColorPickerManagerInfo colorManager)
+ 		{
+-			// Thor v0.3.1: tanpa panel, ketuk = warna berikutnya.
++			// Thor v0.3.2: panel pilihan warna di tengah layar.
+ 			color.RemovePanel();
+-			CycleColor(client, orderManager);
++			var presets = colorManager.PresetColors().ToList();
++			color.ShowThorChoicePanel("Warna", presets.Select((pr, i) => (
++				Label: $"Warna {i + 1}",
++				Selected: pr == client.Color,
++				Disabled: false,
++				OnClick: (Action)(() =>
++				{
++					if (client == orderManager.LocalClient)
++					{
++						Game.Settings.Player.Color = pr;
++						Game.Settings.Save();
++					}
++
++					orderManager.IssueOrder(Order.Command($"color {client.Index} {pr}"));
++				}))).ToList());
+ 		}
+ 
+ 		public static void SelectSpawnPoint(OrderManager orderManager, MapPreviewWidget mapPreview, MapPreview preview, MouseInput mi)
+@@ -555,7 +569,7 @@
+ 			var closed = modData.Translation.GetString(Closed);
+ 			var open = modData.Translation.GetString(Open);
+ 			slot.GetText = () => truncated.Update(c != null ? c.Name : s.Closed ? closed : open);
+-			slot.OnMouseDown = _ => CycleSlot(s, c, orderManager, map);
++			slot.OnMouseDown = _ => ShowSlotDropDown(slot, s, c, orderManager, map, modData);
+ 
+ 			// Ensure Name selector (if present) is hidden
+ 			HideChildWidget(parent, "NAME");
+@@ -637,7 +651,7 @@
+ 		{
+ 			var color = parent.Get<DropDownButtonWidget>("COLOR");
+ 			color.IsDisabled = () => (s != null && s.LockColor) || orderManager.LocalClient.IsReady;
+-			color.OnMouseDown = _ => CycleColor(c, orderManager);
++			color.OnMouseDown = _ => ShowColorDropDown(color, c, orderManager, worldRenderer, colorManager);
+ 
+ 			SetupColorWidget(color, c);
+ 		}
+@@ -653,7 +667,7 @@
+ 		{
+ 			var dropdown = parent.Get<DropDownButtonWidget>("FACTION");
+ 			dropdown.IsDisabled = () => s.LockFaction || orderManager.LocalClient.IsReady;
+-			dropdown.OnMouseDown = _ => CycleFaction(c, orderManager, factions);
++			dropdown.OnMouseDown = _ => ShowFactionDropDown(dropdown, c, orderManager, factions);
+ 
+ 			var tooltip = SplitOnFirstToken(factions[c.Faction].Description);
+ 			dropdown.GetTooltipText = () => tooltip.First;
+@@ -680,7 +694,7 @@
+ 			var dropdown = parent.Get<DropDownButtonWidget>("TEAM_DROPDOWN");
+ 			dropdown.IsVisible = () => true;
+ 			dropdown.IsDisabled = () => s.LockTeam || orderManager.LocalClient.IsReady;
+-			dropdown.OnMouseDown = _ => CycleTeam(c, orderManager, map.PlayerCount);
++			dropdown.OnMouseDown = _ => ShowTeamDropDown(dropdown, c, orderManager, map.PlayerCount);
+ 			dropdown.GetText = () => (c.Team == 0) ? "-" : c.Team.ToString();
+ 
+ 			HideChildWidget(parent, "TEAM");
+@@ -699,7 +713,7 @@
+ 			var dropdown = parent.Get<DropDownButtonWidget>("HANDICAP_DROPDOWN");
+ 			dropdown.IsVisible = () => true;
+ 			dropdown.IsDisabled = () => s.LockHandicap || orderManager.LocalClient.IsReady;
+-			dropdown.OnMouseDown = _ => CycleHandicap(c, orderManager);
++			dropdown.OnMouseDown = _ => ShowHandicapDropDown(dropdown, c, orderManager);
+ 
+ 			var handicapLabel = new CachedTransform<int, string>(h => $"{h}%");
+ 			dropdown.GetText = () => handicapLabel.Update(c.Handicap);
+@@ -722,7 +736,14 @@
+ 			var dropdown = parent.Get<DropDownButtonWidget>("SPAWN_DROPDOWN");
+ 			dropdown.IsVisible = () => true;
+ 			dropdown.IsDisabled = () => s.LockSpawn || orderManager.LocalClient.IsReady;
+-			dropdown.OnMouseDown = _ => CycleSpawn(c, orderManager, map);
++			dropdown.OnMouseDown = _ =>
++			{
++				var spawnPoints = Enumerable.Range(0, map.SpawnPoints.Length + 1).Except(
++					orderManager.LobbyInfo.Clients.Where(
++					client => client != c && client.SpawnPoint != 0).Select(client => client.SpawnPoint))
++					.Except(orderManager.LobbyInfo.DisabledSpawnPoints);
++				ShowSpawnDropDown(dropdown, c, orderManager, spawnPoints);
++			};
+ 			dropdown.GetText = () => (c.SpawnPoint == 0) ? "-" : Convert.ToChar('A' - 1 + c.SpawnPoint).ToString();
+ 
+ 			HideChildWidget(parent, "SPAWN");
+--- a/OpenRA.Mods.Common/Widgets/Logic/ColorPickerLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/ColorPickerLogic.cs
+@@ -193,21 +193,18 @@
+ 
+ 		public static void ShowColorDropDown(DropDownButtonWidget color, ColorPickerManagerInfo colorManager, WorldRenderer worldRenderer, Action onExit = null)
+ 		{
+-			// Thor v0.3.1 (Android): panel pilihan warna juga panel dropdown
+-			// yang berisiko auto-tutup/force close di HP. Ganti tombol
+-			// siklus: ketuk = warna preset berikutnya.
++			// Thor v0.3.2: panel pilihan warna preset di tengah layar.
+ 			color.RemovePanel();
+ 			var presets = colorManager.PresetColors().ToList();
+-			if (presets.Count == 0)
+-				return;
+-
+-			var next = presets[(presets.IndexOf(colorManager.Color) + 1) % presets.Count];
+-			Game.ThorBreadcrumb?.Invoke($"color cycle: {next}");
+-			Game.RunAfterTick(() =>
+-			{
+-				colorManager.Color = next;
+-				onExit?.Invoke();
+-			});
++			color.ShowThorChoicePanel("Warna", presets.Select((pr, i) => (
++				Label: $"Warna {i + 1}",
++				Selected: pr == colorManager.Color,
++				Disabled: false,
++				OnClick: (Action)(() =>
++				{
++					colorManager.Color = pr;
++					onExit?.Invoke();
++				}))).ToList());
+ 		}
+ 
+ 		public override void Tick()
+--- a/OpenRA.Platforms.Default/Sdl2Input.cs
++++ b/OpenRA.Platforms.Default/Sdl2Input.cs
+@@ -167,7 +167,10 @@
+ 						// dan klik pemilihan mode hilang.
+ 						if (moved > 40)
+ 						{
+-							if (Game.ThorInRegularWorld && Game.ThorDragMode == "pan")
++							// Thor v0.3.2: seret 1 jari SELALU geser kamera saat main,
++						// apa pun mode tersimpan lama (Kotak seleksi membuat pan
++						// wajib 2 jari di HP Wily). Kotak seleksi hanya tahan lama.
++						if (Game.ThorInRegularWorld)
+ 								// Mulai pan dari titik sekarang: tanpa delta awal
+ 								// supaya kamera tidak melompat sejauh slop ketuk.
+ 								touchState = TouchState.Pan;
+--- a/OpenRA.Game/Game.cs
++++ b/OpenRA.Game/Game.cs
+@@ -673,6 +673,8 @@
+ 		// Android terpisah) supaya Sdl2Input bisa menerjemahkan event jari SDL
+ 		// langsung di jalur input bawaan. Mod/host hanya menulis nilai ini.
+ 		public static volatile string ThorDragMode = "pan";
++		public static volatile string ThorFastMode = "100";
++		public static volatile string ThorAiDifficulty = "computer";
+ 		public static volatile float ThorPanSensitivity = 1f;
+ 		public static volatile bool ThorShowTouchDebug;
+ 
+--- a/OpenRA.Mods.Common/Widgets/Logic/MainMenuLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/MainMenuLogic.cs
+@@ -121,10 +121,19 @@
+ 			var aiVsAiButton = singleplayerMenu.GetOrNull<ButtonWidget>("AI_VS_AI_BUTTON");
+ 			if (aiVsAiButton != null)
+ 			{
+-				aiVsAiButton.OnClick = () => StartSkirmishGame(true);
++				aiVsAiButton.OnClick = () => StartSkirmishGame(1);
+ 				aiVsAiButton.Disabled = !hasMaps;
+ 			}
+ 
++			// Thor v0.3.2: "Saya + AI vs AI" — pemain satu tim dengan bot
++			// melawan tim bot. Lobby mengisi tim otomatis.
++			var teamAiButton = singleplayerMenu.GetOrNull<ButtonWidget>("TEAM_AI_BUTTON");
++			if (teamAiButton != null)
++			{
++				teamAiButton.OnClick = () => StartSkirmishGame(2);
++				teamAiButton.Disabled = !hasMaps;
++			}
++
+ 			var loadButton = singleplayerMenu.Get<ButtonWidget>("LOAD_BUTTON");
+ 			loadButton.IsDisabled = () => !GameSaveBrowserLogic.IsLoadPanelEnabled(modData.Manifest);
+ 			loadButton.OnClick = OpenGameSaveBrowserPanel;
+@@ -455,7 +464,7 @@
+ 			rootMenu.Parent.RemoveChild(rootMenu);
+ 		}
+ 
+-		void StartSkirmishGame(bool aiVsAi = false)
++		void StartSkirmishGame(int aiVsAi = 0)
+ 		{
+ 			var map = modData.MapCache.ChooseInitialMap(modData.MapCache.PickLastModifiedMap(MapVisibility.Lobby) ?? Game.Settings.Server.Map, Game.CosmeticRandom);
+ 			Game.Settings.Server.Map = map;
+@@ -487,7 +496,7 @@
+ 			});
+ 		}
+ 
+-		void OpenSkirmishLobbyPanel(bool aiVsAi = false)
++		void OpenSkirmishLobbyPanel(int aiVsAi = 0)
+ 		{
+ 			SwitchMenu(MenuType.None);
+ 			Game.OpenWindow("SERVER_LOBBY", new WidgetArgs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyLogic.cs
+@@ -63,8 +63,10 @@
+ 
+ 		bool chatEnabled;
+ 		bool addBotOnMapLoad;
+-		readonly bool aiVsAi;
++		readonly int aiVsAi; // Thor: 0 normal, 1 AI vs AI penonton, 2 Saya + AI vs AI
+ 		bool aiVsAiFilled;
++		readonly List<string> thorTeamAiSlots = new List<string>();
++		int thorTeamAiAllies;
+ 		bool disableTeamChat;
+ 		bool insufficientPlayerSpawns;
+ 		bool teamChat;
+@@ -126,7 +128,7 @@
+ 						{ "onExit", onExit },
+ 						{ "onStart", onStart },
+ 						{ "skirmishMode", false },
+-						{ "aiVsAi", false }
++						{ "aiVsAi", 0 }
+ 					});
+ 				};
+ 
+@@ -146,7 +148,7 @@
+ 
+ 		[ObjectCreator.UseCtor]
+ 		internal LobbyLogic(Widget widget, ModData modData, WorldRenderer worldRenderer, OrderManager orderManager,
+-			Action onExit, Action onStart, bool skirmishMode, bool aiVsAi, Dictionary<string, MiniYaml> logicArgs)
++			Action onExit, Action onStart, bool skirmishMode, int aiVsAi, Dictionary<string, MiniYaml> logicArgs)
+ 		{
+ 			map = MapCache.UnknownMap;
+ 			lobby = widget;
+@@ -599,22 +601,60 @@
+ 				if (addBotOnMapLoad)
+ 				{
+ 					var botController = orderManager.LobbyInfo.Clients.FirstOrDefault(c => c.IsAdmin);
+-					if (aiVsAi && !aiVsAiFilled && botController != null)
++					if (aiVsAi != 0 && !aiVsAiFilled && botController != null)
+ 					{
+ 						aiVsAiFilled = true;
+-						// Thor AI vs AI: the local player only spectates, every bot slot gets a bot.
+-						// "spectate" must come first: slot_bot rejects a slot held by a human.
+-						var bots = map.PlayerActorInfo.TraitInfos<IBotInfo>().Select(t => t.Type).ToList();
+-						orderManager.IssueOrder(Order.Command("spectate"));
+-						foreach (var slot in orderManager.LobbyInfo.Slots)
++
++						// Thor v0.3.2: mode Cepat dari Settings game diterapkan
++						// ke lobby (juga bisa diganti di tab Options).
++						orderManager.IssueOrder(Order.Command(
++							$"option ThorFastMode {Game.ThorFastMode}"));
++
++						// Kesulitan AI dari Settings game untuk bot otomatis.
++						var botType = Game.ThorAiDifficulty;
++						var slots = orderManager.LobbyInfo.Slots
++							.Where(slot => slot.Value.AllowBots).Select(slot => slot.Key).ToList();
++
++						if (aiVsAi == 1)
+ 						{
+-							var occupant = orderManager.LobbyInfo.ClientInSlot(slot.Key);
+-							if (slot.Value.AllowBots && bots.Count > 0 && (occupant == null || occupant.Bot != null || occupant.Index == botController.Index))
+-								orderManager.IssueOrder(Order.Command($"slot_bot {slot.Key} {botController.Index} {bots.Random(Game.CosmeticRandom)}"));
++							// AI vs AI: pemain hanya menonton, semua slot bot.
++							// "spectate" must come first: slot_bot rejects a slot held by a human.
++							orderManager.IssueOrder(Order.Command("spectate"));
++							foreach (var key in slots)
++							{
++								var occupant = orderManager.LobbyInfo.ClientInSlot(key);
++								if (occupant == null || occupant.Bot != null || occupant.Index == botController.Index)
++									orderManager.IssueOrder(Order.Command($"slot_bot {key} {botController.Index} {botType}"));
++							}
++
++							// Free-for-all: no shared teams between the bots
++							orderManager.IssueOrder(Order.Command("assignteams 0"));
+ 						}
++						else
++						{
++							// Saya + AI vs AI: pemain + bot satu tim (tim 1)
++							// melawan tim bot (tim 2). Slot pemain tetap,
++							// slot kosong lain diisi bot, tim dibagi rata.
++							var empty = slots.Where(key =>
++							{
++								var occupant = orderManager.LobbyInfo.ClientInSlot(key);
++								return occupant == null || occupant.Bot != null;
++							}).ToList();
++							foreach (var key in empty)
++								orderManager.IssueOrder(Order.Command($"slot_bot {key} {botController.Index} {botType}"));
++
++							orderManager.IssueOrder(Order.Command($"team {botController.Index} 1"));
++							var allies = Math.Max(1, empty.Count / 2);
++							for (var i = 0; i < empty.Count; i++)
++							{
++								// Indeks klien bot belum diketahui sebelum sync;
++								// tim diatur ulang saat daftar pemain terbarui
++								// lewat ThorTeamAiPending di bawah.
++								thorTeamAiSlots.Add(empty[i]);
++							}
+ 
+-						// Free-for-all: no shared teams between the bots
+-						orderManager.IssueOrder(Order.Command("assignteams 0"));
++							thorTeamAiAllies = allies;
++						}
+ 					}
+ 					else
+ 					{
+@@ -636,6 +676,22 @@
+ 			if (orderManager.LocalClient == null)
+ 				return;
+ 
++			// Thor v0.3.2 Saya + AI vs AI: sesudah bot terisi (sync),
++			// atur tim bot: sebagian tim 1 (kawan), sisanya tim 2 (lawan).
++			if (thorTeamAiSlots.Count > 0)
++			{
++				var bots = thorTeamAiSlots
++					.Select(key => orderManager.LobbyInfo.ClientInSlot(key))
++					.Where(c => c != null && c.Bot != null).ToList();
++				if (bots.Count == thorTeamAiSlots.Count)
++				{
++					for (var i = 0; i < bots.Count; i++)
++						orderManager.IssueOrder(Order.Command(
++							$"team {bots[i].Index} {(i < thorTeamAiAllies ? 1 : 2)}"));
++					thorTeamAiSlots.Clear();
++				}
++			}
++
+ 			// Check if we are not assigned to any team, and are no spectator
+ 			// If we are a spectator, check if there are more and enable spectator chat
+ 			// Otherwise check if our assigned team has more players
+@@ -692,10 +748,9 @@
+ 
+ 					LobbyUtils.SetupLatencyWidget(template, client, orderManager);
+ 
+-					if (client.Bot != null)
+-						LobbyUtils.SetupEditableSlotWidget(template, slot, client, orderManager, map, modData);
+-					else
+-						LobbyUtils.SetupEditableNameWidget(template, client, orderManager, worldRenderer);
++					// Thor v0.3.2: slot pemain sendiri (Commander) juga bisa
++					// diganti/dipindah lewat panel pilihan, bukan cuma nama.
++					LobbyUtils.SetupEditableSlotWidget(template, slot, client, orderManager, map, modData);
+ 
+ 					LobbyUtils.SetupEditableColorWidget(template, slot, client, orderManager, worldRenderer, colorManager);
+ 					LobbyUtils.SetupEditableFactionWidget(template, slot, client, orderManager, factions);
+--- a/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyUtils.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyUtils.cs
+@@ -107,6 +107,49 @@
+ 		}
+ 
+ 
++		// Thor v0.3.2: panel pilihan slot pemain sendiri (Commander):
++		// tetap di sini, pindah ke slot kosong, jadi penonton, atau
++		// diganti Computer. Semua lewat panel tengah layar.
++		static void ShowLocalSlotPanel(DropDownButtonWidget dropdown, Session.Slot slot,
++			Session.Client client, OrderManager orderManager, MapPreview map)
++		{
++			var choices = new List<(string, bool, bool, Action)>
++			{
++				($"Saya di slot ini ({client.Name})", true, false, () => { })
++			};
++
++			foreach (var kv in orderManager.LobbyInfo.Slots)
++			{
++				if (kv.Key == slot.PlayerReference || kv.Value.Closed)
++					continue;
++
++				if (orderManager.LobbyInfo.ClientInSlot(kv.Key) != null)
++					continue;
++
++				var key = kv.Key;
++				choices.Add(($"Pindah ke slot {key}", false, false,
++					() => orderManager.IssueOrder(Order.Command("slot " + key))));
++			}
++
++			choices.Add(("Jadi penonton (AI vs AI)", false, false,
++				() => orderManager.IssueOrder(Order.Command("spectate"))));
++
++			var botController = orderManager.LobbyInfo.Clients.FirstOrDefault(cl => cl.IsAdmin);
++			if (slot.AllowBots && botController != null)
++				foreach (var b in map.PlayerActorInfo.TraitInfos<IBotInfo>())
++				{
++					var bot = b;
++					choices.Add(($"Ganti {bot.Name} (saya jadi penonton)", false, false, () =>
++					{
++						orderManager.IssueOrder(Order.Command("spectate"));
++						Game.RunAfterTick(() => orderManager.IssueOrder(
++							Order.Command($"slot_bot {slot.PlayerReference} {botController.Index} {bot.Type}")));
++					}));
++				}
++
++			dropdown.ShowThorChoicePanel("Slot saya", choices);
++		}
++
+ 		// Thor v0.3.0: panel dropdown lobby crash native di HP (panel dibangun
+ 		// ulang oleh sync lobby di tengah klik). Semua pilihan lobby diganti
+ 		// tombol siklus: ketuk = pilihan berikutnya, tanpa panel sama sekali.
+@@ -570,7 +613,11 @@
+ 			var open = modData.Translation.GetString(Open);
+ 			slot.GetText = () => truncated.Update(c != null ? c.Name : s.Closed ? closed : open);
+ 
+-			slot.OnMouseDown = _ => ShowSlotDropDown(slot, s, c, orderManager, map, modData);
++			// Thor v0.3.2: slot pemain sendiri bisa diganti/dipindah.
++			if (c != null && c.Bot == null && c.Index == orderManager.LocalClient.Index)
++				slot.OnMouseDown = _ => ShowLocalSlotPanel(slot, s, c, orderManager, map);
++			else
++				slot.OnMouseDown = _ => ShowSlotDropDown(slot, s, c, orderManager, map, modData);
+ 
+ 			// Ensure Name selector (if present) is hidden
+ 			HideChildWidget(parent, "NAME");

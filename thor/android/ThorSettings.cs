@@ -61,17 +61,15 @@ public static class ThorSettings
 		ThorGameSettings.ShowFps = prefs.GetBoolean("showFps", false);
 		ThorGameSettings.UiSize = prefs.GetString("uiSize", "auto") ?? "auto";
 		ThorGameSettings.PerfMode = prefs.GetString("perfMode", "auto") ?? "auto";
+		ThorGameSettings.FastMode = prefs.GetString("fastMode", "100") ?? "100";
+		ThorGameSettings.AiDifficulty = prefs.GetString("aiDifficulty", "computer") ?? "computer";
 		ThorGameSettings.ShowTouchDebug = prefs.GetBoolean("showTouchDebug", false);
 
-		// Migrasi sekali (v0.2.6): mode seret tersimpan "Kotak seleksi" dari
-		// versi lama dikembalikan ke default aman "Geser kamera". Pengguna
-		// tetap bisa memilih Kotak seleksi lagi di Settings game.
-		if (!prefs.GetBoolean("dragMigratedV26", false))
-		{
-			if (ThorGameSettings.DragMode == "select")
-				ThorGameSettings.DragMode = "pan";
-			prefs.Edit()!.PutBoolean("dragMigratedV26", true)!.Apply();
-		}
+		// Thor v0.3.2: seret 1 jari selalu Geser kamera. Migrasi paksa
+		// tiap load (migrasi sekali v0.2.6 tidak cukup: mode Kotak seleksi
+		// bisa tersimpan lagi dan pan jadi wajib 2 jari di HP Wily).
+		// Kotak seleksi tetap bisa lewat tahan lama.
+		ThorGameSettings.DragMode = "pan";
 
 		// Perubahan dari Settings di dalam game ikut tersimpan.
 		ThorGameSettings.Changed = Save;
@@ -86,6 +84,8 @@ public static class ThorSettings
 			.PutBoolean("showFps", ThorGameSettings.ShowFps)!
 			.PutString("uiSize", ThorGameSettings.UiSize)!
 			.PutString("perfMode", ThorGameSettings.PerfMode)!
+			.PutString("fastMode", ThorGameSettings.FastMode)!
+			.PutString("aiDifficulty", ThorGameSettings.AiDifficulty)!
 			.PutBoolean("showTouchDebug", ThorGameSettings.ShowTouchDebug)!
 			.Apply();
 	}

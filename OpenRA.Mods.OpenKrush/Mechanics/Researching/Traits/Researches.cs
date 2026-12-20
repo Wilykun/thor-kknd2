@@ -73,6 +73,10 @@ public class Researches : ConditionalTrait<ResearchesInfo>, IIssueOrder, IResolv
 		this.developerMode = init.Self.Owner.PlayerActor.TraitOrDefault<DeveloperMode>();
 		this.playerResources = init.Self.Owner.PlayerActor.TraitOrDefault<PlayerResources>();
 		this.timeFactor = init.Self.World.WorldActor.TraitOrDefault<ResearchDuration>().Duration;
+
+		// Thor v0.3.2: mode Cepat juga mempercepat upgrade/riset.
+		if (int.TryParse(init.Self.World.LobbyInfo.GlobalSettings.OptionOrDefault("ThorFastMode", "100"), out var fastPercent))
+			this.timeFactor = this.timeFactor * Math.Clamp(fastPercent, 10, 100) / 100;
 	}
 
 	IEnumerable<IOrderTargeter> IIssueOrder.Orders

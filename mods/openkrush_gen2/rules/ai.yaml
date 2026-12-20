@@ -1,9 +1,30 @@
 Player:
+	ModularBot@easy:
+		Name: Computer Mudah
+		Type: computer-easy
 	ModularBot:
 		Name: Computer
 		Type: computer
+	ModularBot@hard:
+		Name: Computer Sulit
+		Type: computer-hard
 	GrantConditionOnBotOwner:
 		Condition: enable-ai
-		Bots: computer
+		Bots: computer-easy, computer, computer-hard
+	BotAi@easy:
+		RequiresCondition: enable-ai
+		BotType: computer-easy
+		ThinkDelay: 50
+		ArmyCap: 18
+		WaveSize: 12
 	BotAi:
 		RequiresCondition: enable-ai
+		ThinkDelay: 25
+		ArmyCap: 40
+		WaveSize: 8
+	BotAi@hard:
+		RequiresCondition: enable-ai
+		BotType: computer-hard
+		ThinkDelay: 12
+		ArmyCap: 70
+		WaveSize: 6

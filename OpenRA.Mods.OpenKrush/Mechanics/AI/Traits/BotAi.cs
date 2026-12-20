@@ -24,6 +24,8 @@ using Oil.Traits;
 using OpenRA.Traits;
 using Production.Traits;
 using Repairbays.Traits;
+using Researching;
+using Researching.Orders;
 using Researching.Traits;
 
 [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
@@ -31,6 +33,11 @@ public class BotAiInfo : ConditionalTraitInfo
 {
 	// For performance we delay some ai tasks => OpenKrush runs with 25 ticks per second (at normal speed).
 	public int ThinkDelay = 25;
+
+	// Thor v0.3.2: kesulitan AI (dipilih lewat tipe bot di lobby).
+	public int ArmyCap = 40;
+	public int WaveSize = 8;
+	public string BotType = "computer";
 
 	public override object Create(ActorInitializer init)
 	{
@@ -82,6 +89,11 @@ public class BotAi : IBotTick
 
 	void IBotTick.BotTick(IBot bot)
 	{
+		// Thor v0.3.2: tiga tingkat kesulitan = tiga instance BotAi;
+		// hanya yang tipenya cocok dengan bot terpilih yang bekerja.
+		if (bot.Player.BotType != this.info.BotType)
+			return;
+
 		if (!this.initialized)
 			this.Initialize();
 
@@ -96,6 +108,12 @@ public class BotAi : IBotTick
 		this.AssignOilActors(bot);
 		this.ConstructBuildings(bot);
 		this.SellBuildings(bot);
+
+		// Thor v0.3.2: AI lama hanya membangun — tidak pernah produksi
+		// pasukan, riset, atau menyerang, jadi bot diam di markas.
+		this.ProduceArmy(bot);
+		this.Research(bot);
+		this.Attack(bot);
 	}
 
 	private void Initialize()
@@ -355,6 +373,78 @@ public class BotAi : IBotTick
 			if (this.Build(bot, sector, build, productionQueue))
 				break;
 		}
+	}
+
+	private Actor[] CombatUnits(IBot bot)
+	{
+		return this.world.ActorsHavingTrait<Armament>()
+			.Where(a => a.Owner == bot.Player && a.IsInWorld && !a.IsDead
+				&& a.TraitsImplementing<Mobile>().Any())
+			.ToArray();
+	}
+
+	private void ProduceArmy(IBot bot)
+	{
+		if (this.CombatUnits(bot).Length >= this.info.ArmyCap)
+			return;
+
+		foreach (var queue in this.world.ActorsWithTrait<AdvancedProductionQueue>()
+			.Where(e => e.Actor.Owner == bot.Player && e.Actor.IsInWorld)
+			.Select(e => e.Trait))
+		{
+			if (queue.AllQueued().Any())
+				continue;
+
+			// Unit tempur termurah yang bisa dibangun (punya senjata + bisa jalan),
+			// bergiliran supaya pasukan campuran, bukan satu jenis saja.
+			var buildables = queue.BuildableItems()
+				.Where(b => b.HasTraitInfo<ArmamentInfo>() && b.HasTraitInfo<MobileInfo>())
+				.OrderBy(b => b.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0)
+				.ToArray();
+			if (buildables.Length == 0)
+				continue;
+
+			var pick = buildables[this.world.WorldTick / this.info.ThinkDelay % buildables.Length];
+			bot.QueueOrder(Order.StartProduction(queue.Actor, pick.Name, 1));
+		}
+	}
+
+	private void Research(IBot bot)
+	{
+		var lab = this.world.ActorsWithTrait<Researches>()
+			.FirstOrDefault(e => e.Actor.Owner == bot.Player && e.Actor.IsInWorld && !e.Trait.IsTraitDisabled
+				&& e.Trait.GetState() == ResarchState.Available).Actor;
+		if (lab == null)
+			return;
+
+		var target = this.world.ActorsWithTrait<Researchable>()
+			.Where(e => e.Actor.Owner == bot.Player && e.Actor.IsInWorld && !e.Actor.IsDead
+				&& !e.Trait.IsTraitDisabled && e.Trait.MaxLevel > 0 && e.Trait.Level < e.Trait.MaxLevel
+				&& e.Trait.ResearchedBy == null)
+			.OrderBy(e => e.Trait.Level)
+			.Select(e => e.Actor)
+			.FirstOrDefault();
+		if (target != null)
+			bot.QueueOrder(new Order(ResearchOrderTargeter.Id, lab, Target.FromActor(target), false));
+	}
+
+	private void Attack(IBot bot)
+	{
+		var idle = this.CombatUnits(bot).Where(a => a.IsIdle).ToArray();
+		if (idle.Length < this.info.WaveSize)
+			return;
+
+		// Sasaran: bangunan musuh terdekat dari pasukan; kalau tidak ada,
+		// sektor spawn musuh. AttackMove: pasukan bertarung di jalan.
+		var center = idle[0].CenterPosition;
+		var enemy = this.world.ActorsHavingTrait<Building>()
+			.Where(a => a.IsInWorld && !a.IsDead && !a.Owner.NonCombatant
+				&& bot.Player.RelationshipWith(a.Owner) == PlayerRelationship.Enemy)
+			.MinByOrDefault(a => (a.CenterPosition - center).Length);
+		if (enemy == null)
+			return;
+
+		bot.QueueOrder(new Order("AttackMove", null, Target.FromCell(this.world, enemy.Location), false, groupedActors: idle));
 	}
 
 	private bool Build(IBot bot, Sector sector, ActorInfo? buildable, ProductionQueue queue, WPos? target = null)

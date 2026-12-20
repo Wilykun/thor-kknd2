@@ -59,6 +59,15 @@ public static class ThorGameSettings
 	/// Batas FPS berlaku realtime, resolusi render saat game dimulai.
 	public static volatile string PerfMode = "auto";
 
+	/// Mode Cepat pertandingan: "100" Normal, "50" Cepat (2x), "25"
+	/// Sangat Cepat (4x) bangun/latih/upgrade, semua pemain termasuk AI.
+	/// Diterapkan ke lobby sebagai opsi ThorFastMode saat lobby dibuka.
+	public static string FastMode { get => Game.ThorFastMode; set => Game.ThorFastMode = value; }
+
+	/// Kesulitan AI untuk bot yang diisi otomatis: "computer-easy",
+	/// "computer", "computer-hard". Juga bisa diganti per slot di lobby.
+	public static string AiDifficulty { get => Game.ThorAiDifficulty; set => Game.ThorAiDifficulty = value; }
+
 	/// Sembunyikan kursor panah PC (HP satu layar, tanpa mouse/gamepad).
 	public static volatile bool HideTouchCursor;
 

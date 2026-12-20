@@ -126,6 +126,10 @@ public class ThorDeckBridge : ITick, IWorldLoaded, INotifyActorDisposing
 
 	public static void RequestIcon(string actor)
 	{
+		// Thor v0.3.2: jangan biarkan cache ikon tumbuh tanpa batas.
+		if (Icons.Count > 128)
+			return;
+
 		lock (IconRequested)
 			if (IconRequested.Add(actor))
 				IconRequests.Enqueue(actor);
@@ -289,9 +293,25 @@ public class ThorDeckBridge : ITick, IWorldLoaded, INotifyActorDisposing
 		// Snapshot deck hanya perlu bila deck layar bawah tampil (Console).
 		// Di HP satu layar snapshot penuh tiap 3 tick membebani CPU tanpa guna;
 		// cukup perbarui jarang untuk tombol Keluar/status.
-		var snapshotInterval = ThorGameSettings.DeckActive ? 3 : 25;
+		// Thor v0.3.2: crash AI vs AI sesudah beberapa menit di HP.
+		// Snapshot penuh (semua aktor -> Dots) tiap 25 tick di HP satu
+		// layar membuang alokasi besar terus-menerus tanpa ada deck yang
+		// membacanya: tekanan GC/memori naik seiring jumlah unit.
+		// Di HP cukup 250 tick untuk status tombol Keluar; deck Console
+		// tetap 3 tick. Snapshot dibungkus try/catch + breadcrumb supaya
+		// exception managed tercatat di crash.log, bukan mati diam-diam.
+		var snapshotInterval = ThorGameSettings.DeckActive ? 3 : 250;
 		if (world.WorldTick % snapshotInterval == 0)
-			Current = this.Snapshot(world, this.wr);
+		{
+			try { Current = this.Snapshot(world, this.wr); }
+			catch (Exception e) { Game.ThorBreadcrumb?.Invoke($"CRASH snapshot tick {world.WorldTick}: {e}"); }
+		}
+
+		// Breadcrumb berkala ringan (~30 detik): jejak terakhir sebelum
+		// crash native/OOM menit-menitan, termasuk memori managed.
+		if (world.WorldTick % 750 == 0)
+			Game.ThorBreadcrumb?.Invoke(
+				$"main tick {world.WorldTick} aktor {world.Actors.Count()} memori {GC.GetTotalMemory(false) / 1048576}MB spectator {world.LocalPlayer == null}");
 	}
 
 	private DeckSnapshot Snapshot(World world, WorldRenderer worldRenderer)

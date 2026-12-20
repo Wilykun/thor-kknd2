@@ -49,6 +49,7 @@
 			Street: 100
 
 World:
+	ThorFastModeOption:
 	-SmudgeLayer@CRATER:
 
 EditorWorld:
@@ -62,25 +63,31 @@ EditorWorld:
 
 # KKND2-Icons kommen aus den Original-Dateien; die Seitenleiste zeigt sonst die Actor-Vorschau.
 ^CoreBuilding:
+	ThorFastProduction:
 	TechLevelBuildable:
 		Icon:
 
 ^CoreTower:
+	ThorFastProduction:
 	TechLevelBuildable:
 		Icon:
 
 ^CoreWall:
+	ThorFastProduction:
 	TechLevelBuildable:
 		Icon:
 
 ^CoreInfantry:
+	ThorFastProduction:
 	TechLevelBuildable:
 		Icon:
 
 ^CoreVehicle:
+	ThorFastProduction:
 	TechLevelBuildable:
 		Icon:
 
 ^CoreAircraft:
+	ThorFastProduction:
 	TechLevelBuildable:
 		Icon:

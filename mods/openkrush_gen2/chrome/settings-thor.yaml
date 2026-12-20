@@ -26,7 +26,7 @@ Container@THOR_PANEL:
 							Height: 20
 							Font: Regular
 							Text: Mode tampilan (berlaku setelah game dibuka ulang)
-						Button@THOR_DISPLAY_MODE:
+						DropDownButton@THOR_DISPLAY_MODE:
 							X: 10
 							Y: 24
 							Width: 320
@@ -72,7 +72,7 @@ Container@THOR_PANEL:
 							Height: 20
 							Font: Regular
 							Text: Ukuran UI semua halaman (langsung terasa)
-						Button@THOR_UI_SIZE:
+						DropDownButton@THOR_UI_SIZE:
 							X: 10
 							Y: 24
 							Width: 320
@@ -88,7 +88,7 @@ Container@THOR_PANEL:
 							Height: 20
 							Font: Regular
 							Text: Performa (resolusi render berlaku setelah game dibuka ulang)
-						Button@THOR_PERF_MODE:
+						DropDownButton@THOR_PERF_MODE:
 							X: 10
 							Y: 24
 							Width: 320
@@ -102,6 +102,54 @@ Container@THOR_PANEL:
 							Font: Small
 							WordWrap: True
 							Text: 60 FPS = target 60 tanpa VSync. Hemat = maks 30 FPS, render lebih ringan.
+				Container@ROW_FAST_MODE:
+					Width: PARENT_RIGHT - 24
+					Height: 86
+					Children:
+						Label@THOR_FAST_LABEL:
+							X: 10
+							Width: PARENT_RIGHT - 20
+							Height: 20
+							Font: Regular
+							Text: Mode Cepat — kecepatan bangun / latih / upgrade (semua pemain + AI)
+						DropDownButton@THOR_FAST_MODE:
+							X: 10
+							Y: 24
+							Width: 320
+							Height: 34
+							Font: Bold
+						Label@THOR_FAST_DESC:
+							X: 10
+							Y: 62
+							Width: PARENT_RIGHT - 20
+							Height: 20
+							Font: Small
+							WordWrap: True
+							Text: Berlaku di pertandingan berikutnya; juga bisa diganti di tab Options lobby.
+				Container@ROW_AI_DIFFICULTY:
+					Width: PARENT_RIGHT - 24
+					Height: 86
+					Children:
+						Label@THOR_AI_LABEL:
+							X: 10
+							Width: PARENT_RIGHT - 20
+							Height: 20
+							Font: Regular
+							Text: Kesulitan AI (bot otomatis; per slot juga bisa diganti di lobby)
+						DropDownButton@THOR_AI_DIFFICULTY:
+							X: 10
+							Y: 24
+							Width: 320
+							Height: 34
+							Font: Bold
+						Label@THOR_AI_DESC:
+							X: 10
+							Y: 62
+							Width: PARENT_RIGHT - 20
+							Height: 20
+							Font: Small
+							WordWrap: True
+							Text: Mudah = pasukan sedikit. Sulit = pasukan banyak, gelombang serangan lebih cepat.
 				Container@ROW_FPS:
 					Width: PARENT_RIGHT - 24
 					Height: 34

@@ -107,16 +107,23 @@ Container@MAINMENU:
 							Height: 44
 							Text: AI vs AI
 							Font: Bold
-						Button@MISSIONS_BUTTON:
+						Button@TEAM_AI_BUTTON:
 							X: PARENT_RIGHT / 2 - WIDTH / 2
 							Y: 166
+							Width: 216
+							Height: 44
+							Text: Saya + AI vs AI
+							Font: Bold
+						Button@MISSIONS_BUTTON:
+							X: PARENT_RIGHT / 2 - WIDTH / 2
+							Y: 220
 							Width: 216
 							Height: 44
 							Text: Missions
 							Font: Bold
 						Button@LOAD_BUTTON:
 							X: PARENT_RIGHT / 2 - WIDTH / 2
-							Y: 220
+							Y: 274
 							Width: 216
 							Height: 44
 							Text: Load

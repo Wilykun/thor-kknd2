@@ -126,6 +126,35 @@ Mode ini memakai spectator dan bot bawaan engine OpenRA, jadi tidak perlu file t
 Sebagai penonton seluruh map terlihat (fog dimatikan) dan zoom-out dibuka; seret 1 jari untuk
 mengikuti pertempuran.
 
+## Perbaikan v0.3.2
+
+- **Panel pilihan muncul di layar**: ketuk pilihan apa pun (slot, warna, faction,
+  team, handicap, spawn, Map Options, Settings, observer shroud) membuka panel
+  sederhana di tengah layar landscape — pilihan besar-besar mudah disentuh satu
+  tangan, yang sedang terpilih ditandai ✓, ketuk pilihan untuk menerapkan,
+  ketuk di luar atau tombol **Tutup** untuk batal. Panel ini modal milik layar
+  utama, bukan menempel di tombol, jadi tidak auto-tutup dan tidak force close
+  saat lobby dibangun ulang.
+- **Scroll 1 jari**: seret 1 jari saat main selalu menggeser kamera, apa pun
+  pengaturan lama. Kotak seleksi lewat tahan lama lalu seret.
+- **AI benar-benar bermain**: bot sekarang memproduksi pasukan, riset/upgrade,
+  dan menyerang dalam gelombang (sebelumnya AI hanya membangun lalu diam).
+  Kesulitan dipilih di Settings game tab HP/Android atau per slot di lobby:
+  Computer Mudah / Computer / Computer Sulit.
+- **Mode Saya + AI vs AI** (Singleplayer): kamu satu tim dengan bot melawan
+  tim bot; lobby mengisi bot dan membagi tim otomatis, map/jumlah bot bisa
+  diatur seperti biasa sebelum Start Game.
+- **Slot Commander bisa diganti**: ketuk slotmu di lobby untuk pindah slot,
+  jadi penonton, atau diganti Computer.
+- **Mode Cepat**: di Settings game tab HP/Android pilih Normal / Cepat (2x) /
+  Sangat Cepat (4x) untuk bangun, latih, dan upgrade — berlaku adil untuk
+  semua pemain termasuk AI, dan bisa diganti juga di tab Options lobby
+  (Kecepatan bangun/latih).
+- **Crash AI vs AI beberapa menit**: snapshot deck di HP satu layar diringankan
+  (tidak lagi memproses semua aktor tiap 25 tick), cache ikon dibatasi, dan
+  breadcrumb berkala + exception tercatat di `crash.log` — teks merah di pojok
+  saat aplikasi dibuka lagi menunjukkan jejak terakhir sebelum crash.
+
 ## Perbaikan v0.3.1
 
 - **Semua dropdown di seluruh game diganti tombol siklus** — panel dropdown terbukti
