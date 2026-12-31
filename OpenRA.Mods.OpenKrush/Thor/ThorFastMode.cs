@@ -21,8 +21,6 @@ using OpenRA.Traits;
 /// <summary>
 /// Thor v0.3.2: mode Cepat — pilihan lobby "Kecepatan bangun/latih/upgrade"
 /// Normal (100%) / Cepat (50% waktu) / Sangat Cepat (25% waktu).
-/// Thor v0.3.7: tambah Super Cepat (10% waktu, 10x) supaya bangun,
-/// latih, dan upgrade/riset selesai hitungan detik.
 /// Berlaku adil untuk semua pemain termasuk AI karena dibaca dari
 /// GlobalSettings lobby yang sama di semua klien.
 /// </summary>
@@ -37,15 +35,14 @@ public class ThorFastModeOptionInfo : TraitInfo, ILobbyOptions
 		yield return new(
 			Id,
 			"Kecepatan bangun/latih",
-			"Mode Cepat: Normal, Cepat (2x), Sangat Cepat (4x), atau Super Cepat (10x) untuk bangun, latih pasukan, dan upgrade. Berlaku untuk semua pemain termasuk AI.",
+			"Mode Cepat: Normal, Cepat (2x), atau Sangat Cepat (4x) untuk bangun, latih pasukan, dan upgrade. Berlaku untuk semua pemain termasuk AI.",
 			true,
 			0,
 			new ReadOnlyDictionary<string, string>(new Dictionary<string, string>
 			{
 				{ "100", "Normal" },
 				{ "50", "Cepat (2x)" },
-				{ "25", "Sangat Cepat (4x)" },
-				{ "10", "Super Cepat (10x)" }
+				{ "25", "Sangat Cepat (4x)" }
 			}),
 			"100",
 			false,
