@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.3.7 – Super Cepat (10x) + suara anti-spam
+
+- Pilihan Super Cepat (10x) di Pengaturan dan tab Options lobby untuk
+  bangun/latih/upgrade hitungan detik, semua pemain termasuk AI.
+- Perbaikan rumus riset/upgrade: seluruh durasi (termasuk basis) sekarang
+  ikut pengali mode Cepat; sebelumnya basis tidak diskalakan sehingga
+  upgrade tetap lambat di Sangat Cepat.
+- Anti-spam pengumuman faksi (maks 1/detik, yang sama maks 1/4 detik)
+  supaya penonton AI vs AI tidak mendengar bunyi dari semua base sekaligus;
+  suara posisional tetap mengikuti zona kamera.
+
 ## v0.2.0 – 2026-11-11 (the deck in the game's look)
 
 **English**

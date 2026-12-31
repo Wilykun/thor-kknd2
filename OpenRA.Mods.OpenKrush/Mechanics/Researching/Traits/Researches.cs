@@ -192,13 +192,20 @@ public class Researches : ConditionalTrait<ResearchesInfo>, IIssueOrder, IResolv
 			this.remainingTime = this.totalTime = 1;
 		else
 		{
-			this.remainingTime = this.totalTime = targetResearchable.Info.ResearchTimeBase
+			// Thor v0.3.7: pengali waktu (ResearchDuration x mode Cepat)
+			// harus menskalakan SELURUH durasi, termasuk basis 400 tick.
+			// Rumus lama hanya menskalakan bagian per-level, jadi upgrade
+			// tetap ~19 detik walau Sangat Cepat (4x) — biang kerok
+			// "upgrade lambat". Normal (100%) tidak berubah; Super
+			// Cepat (10%) membuat upgrade awal ~2-3 detik.
+			this.remainingTime = this.totalTime = Math.Max(1,
+				(targetResearchable.Info.ResearchTimeBase
 				+ targetResearchable.Info.ResearchTimeTechLevel
 				* targetResearchable.NextTechLevel()
 				* this.info.ResearchRates[this.researchable.Level]
-				/ 100
+				/ 100)
 				* this.timeFactor
-				/ 100;
+				/ 100);
 		}
 
 		targetResearchable.ResearchedBy = self;

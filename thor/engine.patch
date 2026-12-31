@@ -2160,3 +2160,47 @@ diff --git a/OpenRA.Mods.Common/Widgets/Logic/Lobby/LobbyUtils.cs b/OpenRA.Mods.
  			{
  				ISound PlaySound()
  				{
+--- a/OpenRA.Game/Sound/Sound.cs
++++ b/OpenRA.Game/Sound/Sound.cs
+@@ -109,5 +109,10 @@
+ 		// Thor v0.3.6: posisi kamera terakhir untuk gerbang zona suara.
+ 		WPos listenerPosition;
+ 		bool hasListenerPosition;
++
++		// Thor v0.3.7: anti-spam pengumuman faksi (lihat Play di bawah).
++		int thorLastAnnouncementTick = -1000;
++		string thorLastAnnouncementKey;
++		int thorLastAnnouncementKeyTick = -1000;
+ 
+ 		public void SetListenerPosition(WPos position)
+@@ -146,6 +151,30 @@
+ 			// Thor v0.3.4: penonton (LocalPlayer null, AI vs AI) mendengar
+ 			// suara unit/pengumuman faksi semua bot; sebelumnya dibuang.
+ 			if (player != null && player.World.LocalPlayer != null && !player.World.LocalPlayer.Spectating && player != player.World.LocalPlayer)
+ 				return null;
+ 
++			// Thor v0.3.7: pengumuman faksi (head-relative: BuildingReady,
++			// ResearchStarted/Completed, under attack, dll.) tidak ikut
++			// gerbang zona kamera, dan penonton mendengar semua faksi AI,
++			// jadi di pertandingan 8 AI bunyinya spam entah dari base mana.
++			// Batasi: maks satu pengumuman per detik, dan pengumuman yang
++			// sama dari pemain yang sama maks sekali per 4 detik. Suara
++			// posisional (tembakan/karakter) tetap lewat gerbang zona di
++			// bawah; UI (player null) dan musik tidak terpengaruh.
++			if (headRelative && player != null)
++			{
++				var tick = player.World.WorldTick;
++				var key = player.InternalName + ":" + name;
++				if (tick >= thorLastAnnouncementTick && tick - thorLastAnnouncementTick < 25)
++					return null;
++
++				if (key == thorLastAnnouncementKey && tick >= thorLastAnnouncementKeyTick
++					&& tick - thorLastAnnouncementKeyTick < 100)
++					return null;
++
++				thorLastAnnouncementTick = tick;
++				thorLastAnnouncementKey = key;
++				thorLastAnnouncementKeyTick = tick;
++			}
++
+ 			// Thor v0.3.6: gerbang zona kamera untuk suara posisional.
