@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag rilis (mis. v0.3.7)"
+        description: "Tag rilis (mis. v0.2.3)"
         required: true
-        default: "v0.3.7"
+        default: "v0.2.3"
   push:
     tags: ["v*"]
 permissions:
@@ -27,49 +27,13 @@ jobs:
           dotnet workload install android
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" >/dev/null
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
-      - name: Siapkan keystore tanda tangan tetap
+      - name: Decode persistent signing keystore
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYPASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          GH_TOKEN: ${{ github.token }}
         run: |
-          test -n "$KEYPASS" || { echo "Secret ANDROID_KEYSTORE_PASSWORD belum dibuat"; exit 1; }
-          ks="$RUNNER_TEMP/thorkknd2-release.jks"
-          enc="$GITHUB_WORKSPACE/thorkknd2-keystore.enc"
-          export BACKUP_PASS="${KEYPASS}:${KEYSTORE_B64}"
-          valid() { [ -s "$ks" ] && keytool -list -keystore "$ks" -storepass "$KEYPASS" >/dev/null 2>&1; }
-          raw="${KEYSTORE_B64#data:*;base64,}"
-          clean="$(printf '%s' "$raw" | sed '/-----/d' | tr -d '[:space:]\"' | tr '_-' '/+')"
-          if printf '%s' "$clean" | grep -Eq '^[0-9a-fA-F]+$' && [ $(( ${#clean} % 2 )) -eq 0 ]; then
-            printf '%s' "$clean" | xxd -r -p > "$ks" || true
-          else
-            pad=$(( (4 - ${#clean} % 4) % 4 ))
-            [ "$pad" -gt 0 ] && clean="${clean}$(printf '=%.0s' $(seq 1 $pad))"
-            printf '%s' "$clean" | base64 -d > "$ks" || true
-          fi
-          if valid; then
-            echo "Keystore dari secret valid, dipakai."
-            openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -in "$ks" -out "$enc" -pass env:BACKUP_PASS
-            chmod 600 "$ks"
-            exit 0
-          fi
-          echo "Secret keystore tidak valid, coba backup terenkripsi dari rilis terakhir."
-          rm -f "$ks" "$enc"
-          if gh release download --pattern thorkknd2-keystore.enc --dir "$RUNNER_TEMP" --clobber 2>/dev/null && [ -s "$RUNNER_TEMP/thorkknd2-keystore.enc" ]; then
-            cp "$RUNNER_TEMP/thorkknd2-keystore.enc" "$enc"
-            openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in "$enc" -out "$ks" -pass env:BACKUP_PASS || true
-          fi
-          if valid; then
-            echo "Keystore dari backup rilis dipakai."
-            chmod 600 "$ks"
-            exit 0
-          fi
-          echo "Belum ada keystore tetap yang valid, buat baru sekarang."
-          rm -f "$ks" "$enc"
-          keytool -genkeypair -keystore "$ks" -alias thorkknd2 -keyalg RSA -keysize 2048 -validity 10000 -storepass "$KEYPASS" -keypass "$KEYPASS" -dname "CN=KKND2 Thor CI, O=Wilykun fork, C=ID"
-          openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -in "$ks" -out "$enc" -pass env:BACKUP_PASS
-          chmod 600 "$ks"
-          echo "Keystore tetap baru dibuat; backup terenkripsinya ikut rilis."
+          test -n "$KEYSTORE_B64" || { echo "Secret ANDROID_KEYSTORE_BASE64 belum dibuat"; exit 1; }
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/thorkknd2-release.jks"
+          chmod 600 "$RUNNER_TEMP/thorkknd2-release.jks"
       - name: Build APK
         env:
           REQUIRE_KEYSTORE: "1"
@@ -89,5 +53,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          printf '## KKND2 Thor v0.3.7 — Super Cepat 10x, upgrade hitungan detik, anti-spam pengumuman, tanda tangan tetap, update bisa ditimpa\n\nInstall ThorKKND2.apk di Android arm64. Mulai v0.3.7 semua APK ditandatangani keystore tetap yang sama, jadi update berikutnya bisa install menimpa tanpa uninstall. Khusus pindah dari versi sebelum v0.3.7 uninstall dulu sekali; folder game hasil ekstrak di HP tidak ikut terhapus, tinggal pilih lagi lewat Choose Steam folder. Tetap butuh folder game KKND2 Steam milikmu sendiri (levels, music, fmv). APK tidak berisi file game asli.\n' > /tmp/notes.md
-          if gh release view "$TAG" >/dev/null 2>&1; then gh release upload "$TAG" dist/ThorKKND2.apk thorkknd2-keystore.enc --clobber; else gh release create "$TAG" dist/ThorKKND2.apk thorkknd2-keystore.enc --title "KKND2 Thor $TAG" --notes-file /tmp/notes.md; fi
+          printf '## KKND2 Thor v0.2.3 — tanda tangan tetap, update bisa ditimpa\n\nInstall ThorKKND2.apk di Android arm64. Mulai v0.2.3 semua APK ditandatangani keystore tetap yang sama, jadi update berikutnya bisa install menimpa tanpa uninstall. Khusus pindah dari v0.2.2 ke bawah uninstall dulu sekali; folder game hasil ekstrak di HP tidak ikut terhapus, tinggal pilih lagi lewat Choose Steam folder. Tetap butuh folder game KKND2 Steam milikmu sendiri (levels, music, fmv). APK tidak berisi file game asli.\n' > /tmp/notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then gh release upload "$TAG" dist/ThorKKND2.apk --clobber; else gh release create "$TAG" dist/ThorKKND2.apk --title "KKND2 Thor $TAG" --notes-file /tmp/notes.md; fi
