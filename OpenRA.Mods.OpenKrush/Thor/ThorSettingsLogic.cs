@@ -86,7 +86,7 @@ public class ThorSettingsLogic : ChromeLogic
 			});
 
 		Cycle(widget, "THOR_FAST_MODE",
-			new[] { ("100", "Normal"), ("50", "Cepat (2x)"), ("25", "Sangat Cepat (4x)"), ("10", "Super Cepat (10x)") },
+			new[] { ("100", "Normal"), ("50", "Cepat (2x)"), ("25", "Sangat Cepat (4x)") },
 			() => ThorGameSettings.FastMode,
 			v => ThorGameSettings.FastMode = v);
 

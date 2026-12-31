@@ -60,8 +60,7 @@ public static class ThorGameSettings
 	public static volatile string PerfMode = "auto";
 
 	/// Mode Cepat pertandingan: "100" Normal, "50" Cepat (2x), "25"
-	/// Sangat Cepat (4x), "10" Super Cepat (10x) bangun/latih/upgrade,
-	/// semua pemain termasuk AI.
+	/// Sangat Cepat (4x) bangun/latih/upgrade, semua pemain termasuk AI.
 	/// Diterapkan ke lobby sebagai opsi ThorFastMode saat lobby dibuka.
 	public static string FastMode { get => Game.ThorFastMode; set => Game.ThorFastMode = value; }
 
