@@ -126,6 +126,23 @@ Mode ini memakai spectator dan bot bawaan engine OpenRA, jadi tidak perlu file t
 Sebagai penonton seluruh map terlihat (fog dimatikan) dan zoom-out dibuka; seret 1 jari untuk
 mengikuti pertempuran.
 
+## Perbaikan v0.3.7
+
+- **Super Cepat (10x)**: pilihan baru di Pengaturan HP/Android dan tab Options
+  lobby (Kecepatan bangun/latih: Normal / Cepat (2x) / Sangat Cepat (4x) /
+  Super Cepat (10x)). Bangun gedung, latih pasukan, dan upgrade/riset jadi
+  hitungan detik, berlaku adil untuk semua pemain termasuk AI.
+- **Upgrade tidak lambat lagi**: rumus waktu riset dulu hanya menskalakan
+  bagian per-level, basis waktunya tidak ikut pengali Cepat, jadi upgrade
+  tetap lama walau sudah Sangat Cepat. Sekarang seluruh durasi riset ikut
+  pengali (mode Normal tidak berubah).
+- **Suara anti-spam sesuai zona**: pengumuman faksi (bangunan siap, riset,
+  serangan) dibatasi maks satu per detik dan yang sama maks sekali per
+  4 detik, jadi penonton AI vs AI tidak lagi mendengar bunyi terus dari
+  semua base sekaligus. Suara tembakan dan karakter tetap mengikuti zona
+  kamera seperti v0.3.6, dan unit sendiri tetap bersuara saat dipilih/
+  diperintah. Belum teruji di HP — kabari kalau masih ada yang spam/hilang.
+
 ## Perbaikan v0.3.6
 
 - **AI menghancurkan bangunan musuh**: unit bot yang sudah dekat bangunan musuh
